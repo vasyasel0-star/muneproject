@@ -1,6 +1,7 @@
 package com.example.rpgmenu.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -10,18 +11,32 @@ import net.minecraft.resources.ResourceLocation;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
-import java.util.Optional;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
-/** Shared animated background: newest screenshot + parallax + fireflies + vignette. */
+/**
+ * Shared animated background: screenshot / slideshow / custom image / gradient,
+ * parallax, particles, vignette. Everything is driven by ThemeConfig.
+ */
 public final class Backdrop {
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("rpgmenu", "title_bg");
     private static final int PAD = 24;
 
-    private static boolean loaded;
-    private static DynamicTexture tex;
-    private static int texW, texH, visH;
+    private static final class Img {
+        ResourceLocation id;
+        int w, h, vis;
+    }
+
+    private static List<Path> sources = new ArrayList<>();
+    private static int scannedMode = -1;
+    private static int sourceIdx;
+    private static boolean loading;
+    private static int texCounter;
+    private static Img cur, prev;
+    private static float fade = 1f, slideTimer;
 
     private static float parX, parY;
     private static long lastMs = Util.getMillis();
@@ -30,27 +45,76 @@ public final class Backdrop {
 
     private Backdrop() {}
 
+    /** Called when the background settings change: rescans sources on next frame. */
+    public static void reload() {
+        scannedMode = -1;
+    }
+
     public static void load(Minecraft mc) {
-        if (loaded) return;
-        loaded = true;
-        Path dir = mc.gameDirectory.toPath().resolve("screenshots");
-        if (!Files.isDirectory(dir)) return;
-        try (Stream<Path> s = Files.list(dir)) {
-            Optional<Path> newest = s.filter(f -> f.toString().toLowerCase().endsWith(".png"))
-                    .max(Comparator.comparingLong(f -> f.toFile().lastModified()));
-            if (newest.isPresent()) {
-                try (InputStream in = Files.newInputStream(newest.get())) {
-                    NativeImage img = NativeImage.read(in);
-                    removeCrosshair(img);
-                    texW = img.getWidth();
-                    texH = img.getHeight();
-                    visH = (int) (texH * 0.85f); // crop the bottom: hearts, hotbar, xp
-                    tex = new DynamicTexture(img);
-                    mc.getTextureManager().register(ID, tex);
+        if (scannedMode == ThemeConfig.bgMode) return;
+        scannedMode = ThemeConfig.bgMode;
+        sources = new ArrayList<>();
+        sourceIdx = 0;
+        slideTimer = 0;
+        if (ThemeConfig.bgMode == 3) {
+            release(cur);
+            release(prev);
+            cur = null;
+            prev = null;
+            return;
+        }
+        Path custom = ThemeConfig.configDir().resolve("rpgmenu_bg.png");
+        if (ThemeConfig.bgMode == 2 && Files.isRegularFile(custom)) {
+            sources.add(custom);
+        } else {
+            Path dir = mc.gameDirectory.toPath().resolve("screenshots");
+            if (Files.isDirectory(dir)) {
+                try (Stream<Path> s = Files.list(dir)) {
+                    List<Path> all = new ArrayList<>(s.filter(f -> f.toString().toLowerCase().endsWith(".png"))
+                            .sorted(Comparator.comparingLong((Path f) -> f.toFile().lastModified()).reversed())
+                            .limit(ThemeConfig.bgMode == 1 ? 30 : 1)
+                            .toList());
+                    if (ThemeConfig.bgMode == 1) Collections.shuffle(all);
+                    sources.addAll(all);
+                } catch (Exception ignored) {
                 }
             }
-        } catch (Exception ignored) {
         }
+        if (!sources.isEmpty()) requestNext(mc, true);
+    }
+
+    private static void requestNext(Minecraft mc, boolean crop) {
+        if (loading || sources.isEmpty()) return;
+        loading = true;
+        Path p = sources.get(sourceIdx % sources.size());
+        sourceIdx++;
+        boolean screenshot = !p.getFileName().toString().equals("rpgmenu_bg.png");
+        CompletableFuture.supplyAsync(() -> {
+            try (InputStream in = Files.newInputStream(p)) {
+                NativeImage img = NativeImage.read(in);
+                if (screenshot) removeCrosshair(img);
+                return img;
+            } catch (Exception e) {
+                return null;
+            }
+        }).thenAccept(img -> mc.execute(() -> {
+            loading = false;
+            if (img == null) return;
+            Img n = new Img();
+            n.w = img.getWidth();
+            n.h = img.getHeight();
+            n.vis = screenshot ? (int) (n.h * 0.85f) : n.h; // crop hearts / hotbar / xp from screenshots
+            n.id = ResourceLocation.fromNamespaceAndPath("rpgmenu", "bg/" + (texCounter++));
+            mc.getTextureManager().register(n.id, new DynamicTexture(img));
+            release(prev);
+            prev = cur;
+            cur = n;
+            fade = prev == null ? 1f : 0f;
+        }));
+    }
+
+    private static void release(Img i) {
+        if (i != null && i.id != null) Minecraft.getInstance().getTextureManager().release(i.id);
     }
 
     /** Paints over the crosshair in the screenshot center with pixels from just above it. */
@@ -66,35 +130,74 @@ public final class Backdrop {
         }
     }
 
-    /** @param leftPanel true = dark gradient on the left (title screen), false = light overall dim. */
+    private static void drawImg(GuiGraphics g, Img im, int w, int h, float alpha) {
+        float scale = Math.max((w + PAD * 2f) / im.w, (h + PAD * 2f) / im.vis);
+        int dw = Math.round(im.w * scale), dh = Math.round(im.vis * scale);
+        int x = Math.round((w - dw) / 2f + parX);
+        int y = Math.round((h - dh) / 2f + parY);
+        if (alpha < 1f) {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            g.setColor(1f, 1f, 1f, alpha);
+        }
+        g.blit(im.id, x, y, dw, dh, 0, 0, im.w, im.vis, im.w, im.h);
+        if (alpha < 1f) g.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /** @param leftPanel true = dark gradient on the left (title screen). */
     public static void render(GuiGraphics g, int w, int h, int mx, int my, boolean leftPanel) {
-        load(Minecraft.getInstance());
+        Minecraft mc = Minecraft.getInstance();
+        load(mc);
         long now = Util.getMillis();
         float dt = Math.min((now - lastMs) / 1000f, 0.1f);
         lastMs = now;
         float k = Math.min(1f, dt * 6f);
-        parX += ((w / 2f - mx) / (w / 2f) * 12f - parX) * k;
-        parY += ((h / 2f - my) / (h / 2f) * 8f - parY) * k;
+        float pw = Math.min(ThemeConfig.parallax, PAD - 2);
+        parX += ((w / 2f - mx) / (w / 2f) * pw - parX) * k;
+        parY += ((h / 2f - my) / (h / 2f) * pw * 0.66f - parY) * k;
 
-        if (tex == null) {
-            g.fillGradient(0, 0, w, h, 0xFF1B2A41, 0xFF0B1020);
+        if (ThemeConfig.bgMode == 1 && sources.size() > 1) {
+            slideTimer += dt;
+            if (slideTimer >= ThemeConfig.slideshowSec && !loading) {
+                slideTimer = 0;
+                requestNext(mc, true);
+            }
+        }
+        if (fade < 1f) fade = Math.min(1f, fade + dt / 1.2f);
+
+        if (cur == null) {
+            g.fillGradient(0, 0, w, h, 0xFF000000 | Gfx.scale(ThemeConfig.accent, 0.22f), 0xFF05060A);
         } else {
-            float scale = Math.max((w + PAD * 2f) / texW, (h + PAD * 2f) / visH);
-            int dw = Math.round(texW * scale), dh = Math.round(visH * scale);
-            int x = Math.round((w - dw) / 2f + parX);
-            int y = Math.round((h - dh) / 2f + parY);
-            g.blit(ID, x, y, dw, dh, 0, 0, texW, visH, texW, texH);
+            if (prev != null && fade < 1f) {
+                drawImg(g, prev, w, h, 1f);
+                drawImg(g, cur, w, h, fade);
+            } else {
+                drawImg(g, cur, w, h, 1f);
+            }
         }
 
-        if (flies == null || fw != w || fh != h) {
-            flies = new FireflySystem(40, w, h);
-            fw = w;
-            fh = h;
+        if (ThemeConfig.fireflies && ThemeConfig.fireflyCount > 0) {
+            if (flies == null || fw != w || fh != h || flies.count() != ThemeConfig.fireflyCount
+                    || flies.mode() != ThemeConfig.particleMode) {
+                flies = new FireflySystem(ThemeConfig.fireflyCount, ThemeConfig.particleMode, w, h);
+                fw = w;
+                fh = h;
+            }
+            flies.render(g, dt, w, h, ThemeConfig.fireflyColor);
         }
-        flies.render(g, dt, w, h);
 
-        g.fillGradient(0, 0, w, h / 4, 0x90000000, 0x00000000);
-        g.fillGradient(0, h * 3 / 4, w, h, 0x00000000, 0xA0000000);
+        if (ThemeConfig.dim > 0) g.fill(0, 0, w, h, (ThemeConfig.dim * 255 / 100) << 24);
+        if (ThemeConfig.vignette) {
+            g.fillGradient(0, 0, w, h / 4, 0x90000000, 0x00000000);
+            g.fillGradient(0, h * 3 / 4, w, h, 0x00000000, 0xA0000000);
+            int sides = 24, sw = Math.max(2, w / 40);
+            for (int i = 0; i < sides; i++) {
+                int a = (int) (0x70 * (1f - i / (float) sides) * (1f - i / (float) sides));
+                int x0 = i * sw / 3;
+                g.fill(x0, 0, x0 + Math.max(1, sw / 3), h, a << 24);
+                g.fill(w - x0 - Math.max(1, sw / 3), 0, w - x0, h, a << 24);
+            }
+        }
         if (leftPanel) {
             int total = 320, strips = 32, sw = total / strips;
             for (int i = 0; i < strips; i++) {

@@ -4,9 +4,9 @@ license="MIT"
 
 [[mods]]
 modId="rpgmenu"
-version="1.0.0"
+version="1.2.0"
 displayName="RPG Menu"
-description="RPG-style main menu"
+description="RPG-style main menu: glass UI, world select, theme settings, extra world creation options"
 
 [[dependencies.rpgmenu]]
 modId="neoforge"

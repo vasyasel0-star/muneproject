@@ -1,9 +1,11 @@
 package com.example.rpgmenu;
 
 import com.example.rpgmenu.ui.Backdrop;
-import com.example.rpgmenu.ui.GlassButton;
 import com.example.rpgmenu.ui.Gfx;
+import com.example.rpgmenu.ui.GlassButton;
+import com.example.rpgmenu.ui.ThemeConfig;
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -19,25 +21,55 @@ import net.minecraft.client.gui.screens.options.LanguageSelectScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.LevelSummary;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.gui.ModListScreen;
 
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.DateFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.Locale;
 
 public class RpgTitleScreen extends Screen {
+    private static final String[] TIPS = {
+            "Совет: в «Выборе мира» двойной клик по миру сразу запускает его.",
+            "Совет: нажми ★ у мира, чтобы закрепить его вверху списка.",
+            "Совет: слайдшоу фона включается в настройках темы → «Фон и эффекты».",
+            "Совет: положи rpgmenu_skin.png в папку config — персонаж получит этот скин.",
+            "Совет: при создании мира кнопка «Доп. настройки» открывает правила игры и пресеты.",
+            "Совет: Mods → RPG Menu → Config открывает настройки темы.",
+            "Совет: темы «Минимализм» и «Жидкое стекло» — в настройках темы → «Цвета».",
+            "Совет: свой фон — файл rpgmenu_bg.png в папке config.",
+            "Совет: ПКМ по параметру-выбору листает значения назад.",
+            "Совет: F2 делает скриншот — он станет новым фоном меню.",
+            "Совет: Shift и Ctrl ускоряют кнопки +/- в числовых правилах.",
+            "Совет: кнопка «Продолжить» запускает последний мир в один клик."
+    };
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm  ·  EEE, d MMM", new Locale("ru"));
+
+    // custom skin cache (config/rpgmenu_skin.png)
+    private static ResourceLocation customSkin;
+    private static long customSkinStamp = -1;
+
     private final Minecraft mc = Minecraft.getInstance();
     private PlayerModel<LivingEntity> playerModel;
     private boolean playerSlim;
     private GlassButton continueBtn;
+    private final int tipIdx = (int) (Math.random() * TIPS.length);
 
     private volatile String lastWorldId;
     private volatile String lastWorldInfo;
@@ -48,6 +80,7 @@ public class RpgTitleScreen extends Screen {
     public RpgTitleScreen() {
         super(Component.literal("RPG Menu"));
         Backdrop.load(Minecraft.getInstance());
+        loadCustomSkin(Minecraft.getInstance());
         loadLastWorld();
     }
 
@@ -80,9 +113,15 @@ public class RpgTitleScreen extends Screen {
         }
     }
 
+    private float logoScale() {
+        return ThemeConfig.logoScale / 10f;
+    }
+
     @Override
     protected void init() {
-        int left = 40, bw = 220, y = 80;
+        int left = 40, bw = 220;
+        boolean sub = !ThemeConfig.subtitle.isBlank();
+        int y = Math.max(80, (int) (26 + 9 * logoScale() + (sub ? 22 : 12) + 20));
         continueBtn = new GlassButton(left, y, bw, 40, Component.literal("Продолжить"), this::continueGame).accent();
         addRenderableWidget(continueBtn);
         applyContinueState();
@@ -116,6 +155,10 @@ public class RpgTitleScreen extends Screen {
         addRenderableWidget(new GlassButton(rx, ry, s, s, Component.literal("Lg"),
                 () -> mc.setScreen(new LanguageSelectScreen(this, mc.options, mc.getLanguageManager())))
                 .slide(0).centered().tip(Component.literal("Язык")));
+        rx -= 44 + gap;
+        addRenderableWidget(new GlassButton(rx, ry, 44, s, Component.literal("Тема"),
+                () -> mc.setScreen(new ThemeSettingsScreen(this)))
+                .slide(0).centered().accent().tip(Component.literal("Настройки RPG Menu: цвета, фон, игрок")));
     }
 
     private void continueGame() {
@@ -135,21 +178,38 @@ public class RpgTitleScreen extends Screen {
         lastMs = now;
 
         Backdrop.render(g, width, height, mx, my, true);
-        renderPlayer(g, mx, my, Math.min(1f, dt * 6f));
+        if (ThemeConfig.showPlayer) renderPlayer(g, mx, my, Math.min(1f, dt * 6f));
         drawLogo(g);
-        drawBadge(g);
+        if (ThemeConfig.showBadge) drawBadge(g);
+        if (ThemeConfig.showTips) drawTip(g);
         super.render(g, mx, my, pt);
     }
 
     private void drawLogo(GuiGraphics g) {
         Font font = mc.font;
         PoseStack ps = g.pose();
+        float sc = logoScale();
         ps.pushPose();
         ps.translate(40, 26, 0);
-        ps.scale(2.4f, 2.4f, 1f);
-        g.drawString(font, "MINECRAFT", 0, 0, 0xFFFFC857, true);
+        ps.scale(sc, sc, 1f);
+        String t = ThemeConfig.title;
+        if (ThemeConfig.titleShimmer && !t.isEmpty()) {
+            float x = 0;
+            long ms = Util.getMillis();
+            for (int i = 0; i < t.length(); i++) {
+                String c = String.valueOf(t.charAt(i));
+                float k = 0.5f + 0.5f * (float) Math.sin(ms / 450.0 - i * 0.5);
+                int col = Gfx.lerpColor(ThemeConfig.accentArgb(), 0xFFFFFFFF, k * 0.65f);
+                g.drawString(font, c, Math.round(x), 0, col, true);
+                x += font.width(c);
+            }
+        } else {
+            g.drawString(font, t, 0, 0, ThemeConfig.accentArgb(), true);
+        }
         ps.popPose();
-        g.drawString(font, "RPG EDITION", 42, 50, 0xFFCCCCCC, false);
+        if (!ThemeConfig.subtitle.isBlank()) {
+            g.drawString(font, ThemeConfig.subtitle, 42, (int) (26 + 9 * sc + 6), 0xFFCCCCCC, false);
+        }
     }
 
     private void drawBadge(GuiGraphics g) {
@@ -157,34 +217,115 @@ public class RpgTitleScreen extends Screen {
         String text = "Minecraft " + SharedConstants.getCurrentVersion().getName()
                 + "  |  Модов: " + ModList.get().size();
         int w = font.width(text) + 16, h = 18, x = width - 16 - w, y = 12;
-        Gfx.roundRect(g, x, y, w, h, 6, 0x66000000);
-        Gfx.roundOutline(g, x, y, w, h, 6, 0x44FFFFFF);
+        Gfx.roundRect(g, x, y, w, h, ThemeConfig.radius, 0x66000000);
+        Gfx.roundOutline(g, x, y, w, h, ThemeConfig.radius, 0x44FFFFFF);
         g.drawString(font, text, x + 8, y + 5, 0xFFFFFFFF, false);
+        if (ThemeConfig.showClock) {
+            String clock;
+            try {
+                clock = LocalDateTime.now().format(CLOCK);
+            } catch (Exception e) {
+                clock = "";
+            }
+            g.drawString(font, clock, width - 16 - font.width(clock), y + h + 6, ThemeConfig.accentArgb(), true);
+        }
     }
 
-    private void ensureModel(PlayerSkin skin) {
-        boolean slim = skin.model() == PlayerSkin.Model.SLIM;
+    private void drawTip(GuiGraphics g) {
+        Font font = mc.font;
+        String tip = TIPS[tipIdx];
+        int maxW = width - 80 - 4 * 30 - 220;
+        if (font.width(tip) > maxW) tip = font.plainSubstrByWidth(tip, maxW - 8) + "…";
+        g.drawString(font, tip, 40, height - 22, 0xFFAAAAAA, false);
+    }
+
+    // ---------- player ----------
+
+    private void ensureModel(boolean slim) {
         if (playerModel == null || slim != playerSlim) {
             playerSlim = slim;
             playerModel = new PlayerModel<>(
                     mc.getEntityModels().bakeLayer(slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER), slim);
+            playerModel.setAllVisible(true);
+        }
+    }
+
+    private static ResourceLocation loadCustomSkin(Minecraft mc) {
+        Path f = ThemeConfig.configDir().resolve("rpgmenu_skin.png");
+        try {
+            if (!Files.isRegularFile(f)) {
+                customSkin = null;
+                return null;
+            }
+            long stamp = Files.getLastModifiedTime(f).toMillis();
+            if (customSkin != null && stamp == customSkinStamp) return customSkin;
+            try (InputStream in = Files.newInputStream(f)) {
+                NativeImage img = NativeImage.read(in);
+                if (img.getWidth() != 64 || img.getHeight() != 64) {
+                    img.close();
+                    return null; // only modern 64x64 skins
+                }
+                ResourceLocation id = ResourceLocation.fromNamespaceAndPath(RpgMenuMod.MOD_ID, "custom_skin");
+                mc.getTextureManager().register(id, new DynamicTexture(img));
+                customSkin = id;
+                customSkinStamp = stamp;
+                return id;
+            }
+        } catch (Exception e) {
+            return null;
         }
     }
 
     private void renderPlayer(GuiGraphics g, int mx, int my, float k) {
-        PlayerSkin skin = mc.getSkinManager().getInsecureSkin(mc.getGameProfile());
-        ensureModel(skin);
+        ResourceLocation tex = null;
+        boolean slim = false;
+        if (ThemeConfig.useCustomSkin && customSkin != null) {
+            tex = customSkin;
+            slim = ThemeConfig.skinSlim;
+        }
+        if (tex == null) {
+            PlayerSkin skin = mc.getSkinManager().getInsecureSkin(mc.getGameProfile());
+            tex = skin.texture();
+            slim = skin.model() == PlayerSkin.Model.SLIM;
+        }
+        ensureModel(slim);
 
         float cx = width * 0.72f, cy = height * 0.52f;
-        float s = height * 0.8f / 2f; // model is 2 blocks tall; s = pixels per block
+        float s = height * 0.8f / 2f * ThemeConfig.playerScale / 100f; // model is 2 blocks tall; s = pixels per block
 
-        float targetYaw = Math.max(-35f, Math.min(35f, (mx - cx) / width * 60f));
+        float t = Util.getMillis() / 1000f;
+        float targetYaw = 0f, headYaw = 0f, headPitch = 0f;
+        if (ThemeConfig.playerFollowMouse) {
+            targetYaw = Math.max(-35f, Math.min(35f, (mx - cx) / width * 60f));
+        }
         bodyYaw += (targetYaw - bodyYaw) * k;
+        if (ThemeConfig.playerFollowMouse) {
+            float headY = cy - 0.5f * s;
+            headYaw = (float) Math.atan((mx - cx) / 220f) - (float) Math.toRadians(bodyYaw);
+            headPitch = (float) Math.atan((my - headY) / 220f);
+        }
 
-        float headY = cy - 0.5f * s;
-        playerModel.head.yRot = (float) Math.atan((mx - cx) / 220f) - (float) Math.toRadians(bodyYaw);
-        playerModel.head.xRot = (float) Math.atan((my - headY) / 220f);
-        playerModel.hat.copyFrom(playerModel.head);
+        // Pose the parts by hand. We render ModelPart directly instead of PlayerModel.renderToBuffer:
+        // the AgeableListModel behind PlayerModel has "young = true" until prepareMobModel() is called,
+        // which made the preview look like a child (small body, big head).
+        PlayerModel<LivingEntity> m = playerModel;
+        m.head.xRot = headPitch;
+        m.head.yRot = headYaw;
+        m.body.xRot = 0;
+        m.body.yRot = 0;
+        float breathe = ThemeConfig.playerIdle ? (float) Math.sin(t * 1.6f) : 0f;
+        m.rightArm.xRot = ThemeConfig.playerIdle ? (float) Math.sin(t * 1.1f) * 0.05f : 0f;
+        m.leftArm.xRot = -m.rightArm.xRot;
+        m.rightArm.zRot = 0.06f + breathe * 0.03f;
+        m.leftArm.zRot = -0.06f - breathe * 0.03f;
+        m.rightLeg.xRot = 0;
+        m.leftLeg.xRot = 0;
+        m.hat.copyFrom(m.head);
+        m.jacket.copyFrom(m.body);
+        m.rightSleeve.copyFrom(m.rightArm);
+        m.leftSleeve.copyFrom(m.leftArm);
+        m.rightPants.copyFrom(m.rightLeg);
+        m.leftPants.copyFrom(m.leftLeg);
 
         Lighting.setupForEntityInInventory();
         PoseStack ps = g.pose();
@@ -193,8 +334,12 @@ public class RpgTitleScreen extends Screen {
         ps.scale(s, s, s);
         ps.mulPose(Axis.YP.rotationDegrees(180f + bodyYaw));
         ps.translate(0, -0.5f, 0);
-        VertexConsumer vc = g.bufferSource().getBuffer(RenderType.entityTranslucent(skin.texture()));
-        playerModel.renderToBuffer(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, -1);
+        VertexConsumer vc = g.bufferSource().getBuffer(RenderType.entityTranslucent(tex));
+        ModelPart[] parts = {m.head, m.hat, m.body, m.jacket, m.rightArm, m.rightSleeve, m.leftArm, m.leftSleeve,
+                m.rightLeg, m.rightPants, m.leftLeg, m.leftPants};
+        for (ModelPart p : parts) {
+            p.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, -1);
+        }
         g.flush();
         ps.popPose();
         Lighting.setupFor3DItems();

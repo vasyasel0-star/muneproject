@@ -4,6 +4,7 @@ import com.example.rpgmenu.ui.Backdrop;
 import com.example.rpgmenu.ui.Bookmarks;
 import com.example.rpgmenu.ui.Gfx;
 import com.example.rpgmenu.ui.GlassButton;
+import com.example.rpgmenu.ui.ThemeConfig;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -39,7 +40,7 @@ import java.util.stream.Stream;
 
 /** Replacement for SelectWorldScreen: bookmarks, playtime, search, sorting, world icons. */
 public class WorldSelectScreen extends Screen {
-    private static final int ROW_H = 46, ROW_GAP = 4, GOLD = 0xFFFFC857;
+    private static final int ROW_H = 46, ROW_GAP = 4;
     private static final String[] SORT_NAMES = {"Недавние", "По имени", "По времени игры"};
 
     private static final class Entry {
@@ -64,7 +65,7 @@ public class WorldSelectScreen extends Screen {
     private boolean loading = true;
 
     private EditBox search;
-    private GlassButton playBtn, delBtn, sortBtn, favBtn;
+    private GlassButton playBtn, delBtn, sortBtn, favBtn, folderBtn;
     private int sort = 0;
     private boolean favOnly;
     private Entry selected;
@@ -183,15 +184,18 @@ public class WorldSelectScreen extends Screen {
         }).slide(0).centered();
         addRenderableWidget(favBtn);
 
-        int by = height - 48, bw = (listW - 24) / 4;
+        int by = height - 48, bw = (listW - 32) / 5;
         playBtn = new GlassButton(listX, by, bw, 28, Component.literal("Играть"), this::play).slide(0).centered().accent();
         addRenderableWidget(playBtn);
         addRenderableWidget(new GlassButton(listX + (bw + 8), by, bw, 28, Component.literal("Создать мир"),
                 () -> CreateWorldScreen.openFresh(mc, this)).slide(0).centered());
-        delBtn = new GlassButton(listX + (bw + 8) * 2, by, bw, 28, Component.literal("Удалить"), this::confirmDelete)
+        folderBtn = new GlassButton(listX + (bw + 8) * 2, by, bw, 28, Component.literal("Папка мира"), this::openFolder)
+                .slide(0).centered();
+        addRenderableWidget(folderBtn);
+        delBtn = new GlassButton(listX + (bw + 8) * 3, by, bw, 28, Component.literal("Удалить"), this::confirmDelete)
                 .slide(0).centered().danger(0xE03030);
         addRenderableWidget(delBtn);
-        addRenderableWidget(new GlassButton(listX + (bw + 8) * 3, by, bw, 28, Component.literal("Назад"),
+        addRenderableWidget(new GlassButton(listX + (bw + 8) * 4, by, bw, 28, Component.literal("Назад"),
                 this::onClose).slide(0).centered());
 
         if (!loading) loadIcons();
@@ -227,6 +231,7 @@ public class WorldSelectScreen extends Screen {
         if (playBtn == null) return;
         playBtn.active = selected != null && !selected.summary.isDisabled();
         delBtn.active = selected != null;
+        if (folderBtn != null) folderBtn.active = selected != null;
     }
 
     private void clampScroll() {
@@ -241,6 +246,15 @@ public class WorldSelectScreen extends Screen {
         Entry e = selected;
         if (e == null || e.summary.isDisabled()) return;
         mc.createWorldOpenFlows().openWorld(e.id, () -> mc.setScreen(new WorldSelectScreen(parent)));
+    }
+
+    private void openFolder() {
+        Entry e = selected;
+        if (e == null) return;
+        try {
+            Util.getPlatform().openFile(mc.getLevelSource().getBaseDir().resolve(e.id).toFile());
+        } catch (Exception ignored) {
+        }
     }
 
     private void confirmDelete() {
@@ -355,7 +369,7 @@ public class WorldSelectScreen extends Screen {
         ps.pushPose();
         ps.translate(listX, 18, 0);
         ps.scale(1.8f, 1.8f, 1f);
-        g.drawString(font, "Выбор мира", 0, 0, GOLD, true);
+        g.drawString(font, "Выбор мира", 0, 0, ThemeConfig.accentArgb(), true);
         ps.popPose();
 
         long total = 0;
@@ -399,7 +413,7 @@ public class WorldSelectScreen extends Screen {
 
         int fill = sel ? 0x99303048 : hover ? 0x77202030 : 0x55101018;
         Gfx.roundRect(g, listX, rowY, rowW, ROW_H, 6, fill);
-        Gfx.roundOutline(g, listX, rowY, rowW, ROW_H, 6, sel ? 0xFFFFC857 : 0x33FFFFFF);
+        Gfx.roundOutline(g, listX, rowY, rowW, ROW_H, 6, sel ? ThemeConfig.accentArgb() : 0x33FFFFFF);
 
         int ix = listX + 7, iy = rowY + 7;
         if (e.icon != null) {
@@ -429,7 +443,7 @@ public class WorldSelectScreen extends Screen {
 
         boolean starHover = hover && mx >= listX + rowW - 34;
         String star = fav ? "★" : "☆";
-        int starColor = fav ? GOLD : (starHover ? 0xFFFFFFFF : 0xFF777777);
+        int starColor = fav ? ThemeConfig.accentArgb() : (starHover ? 0xFFFFFFFF : 0xFF777777);
         g.drawString(font, star, listX + rowW - 22, rowY + ROW_H / 2 - 4, starColor, false);
     }
 }
