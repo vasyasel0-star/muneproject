@@ -120,7 +120,7 @@ public class WorldExtrasScreen extends Screen {
                 d -> st.setDifficulty(Difficulty.byId(Math.floorMod(st.getDifficulty().getId() + d, 4)))));
         list.add(OptionList.toggle("Читы (команды)", st::isAllowCommands, st::setAllowCommands));
         list.add(OptionList.header("Мир"));
-        list.add(OptionList.toggle("Генерировать структуры", st::shouldGenerateStructures, st::setGenerateStructures)
+        list.add(OptionList.toggle("Генерировать структуры", st::isGenerateStructures, st::setGenerateStructures)
                 .hint("Деревни, крепости, руины и структуры из модов"));
         list.add(OptionList.toggle("Бонусный сундук", st::isBonusChest, st::setBonusChest));
         list.add(OptionList.info("Тип мира и настройка модов (Lost Cities и др.) — вкладка «Мир» в ванильном окне."));
