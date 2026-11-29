@@ -30,3 +30,10 @@ neoForge {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// Safety net: never package leftovers of other projects (e.g. Chronicle) into this jar
+sourceSets.main.java.exclude 'com/chronicle/**'
+tasks.named('processResources') {
+    exclude 'assets/chronicle/**'
+    exclude 'META-INF/accesstransformer.cfg'
+}
