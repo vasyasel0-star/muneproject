@@ -53,7 +53,7 @@ public class GlassButton extends AbstractWidget {
         boolean h = active && isHoveredOrFocused();
         if (h && !wasHovered) {
             Minecraft.getInstance().getSoundManager()
-                    .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.7f, 0.25f));
+                    .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.7f, 0.25f));
         }
         wasHovered = h;
         hover = Mth.clamp(hover + (h ? 1 : -1) * dt * 6f, 0f, 1f);
