@@ -66,23 +66,47 @@ public final class Gfx {
         return new float[]{h, max == 0 ? 0 : d / max, max};
     }
 
-    /** Rounded filled rectangle built from horizontal strips (cheap for small radii). */
+    /** Supersampling factor for anti-aliased round shapes (1 GUI pixel = SS sub-pixels). */
+    private static final int SS = 3;
+
+    private static int withAlpha(int color, float k) {
+        int a = Math.round((color >>> 24) * Math.max(0f, Math.min(1f, k)));
+        return (a << 24) | (color & 0xFFFFFF);
+    }
+
+    /** Anti-aliased rounded rectangle: true circular corners, smooth edge (sub-pixel coverage). */
     public static void roundRect(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w, h) / 2);
         if (r <= 0) {
             g.fill(x, y, x + w, y + h, color);
             return;
         }
-        g.fill(x, y + r, x + w, y + h - r, color);
-        for (int i = 0; i < r; i++) {
-            double dy = r - i - 0.5;
-            int inset = (int) Math.round(r - Math.sqrt(r * r - dy * dy));
-            g.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
-            g.fill(x + inset, y + h - 1 - i, x + w - inset, y + h - i, color);
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(1f / SS, 1f / SS, 1f);
+        int W = w * SS, H = h * SS, R = r * SS;
+        g.fill(0, R, W, H - R, color);
+        for (int i = 0; i < R; i++) {
+            double dy = R - i - 0.5;
+            double xo = R - Math.sqrt(R * R - dy * dy);
+            int xi = (int) Math.ceil(xo);
+            if (xi < W - xi) {
+                g.fill(xi, i, W - xi, i + 1, color);
+                g.fill(xi, H - 1 - i, W - xi, H - i, color);
+            }
+            float cov = (float) (xi - xo);
+            if (cov > 0.03f && xi > 0) {
+                int pc = withAlpha(color, cov);
+                g.fill(xi - 1, i, xi, i + 1, pc);
+                g.fill(W - xi, i, W - xi + 1, i + 1, pc);
+                g.fill(xi - 1, H - 1 - i, xi, H - i, pc);
+                g.fill(W - xi, H - 1 - i, W - xi + 1, H - i, pc);
+            }
         }
+        g.pose().popPose();
     }
 
-    /** 1px rounded outline. */
+    /** Anti-aliased 1px rounded outline following the same circular corners as roundRect. */
     public static void roundOutline(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w, h) / 2);
         if (r <= 0) {
@@ -92,18 +116,35 @@ public final class Gfx {
             g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
             return;
         }
-        g.fill(x, y + r, x + 1, y + h - r, color);
-        g.fill(x + w - 1, y + r, x + w, y + h - r, color);
-        g.fill(x + r, y, x + w - r, y + 1, color);
-        g.fill(x + r, y + h - 1, x + w - r, y + h, color);
-        for (int i = 0; i < r; i++) {
-            double dy = r - i - 0.5;
-            int inset = (int) Math.round(r - Math.sqrt(r * r - dy * dy));
-            g.fill(x + inset, y + i, x + inset + 1, y + i + 1, color);
-            g.fill(x + w - inset - 1, y + i, x + w - inset, y + i + 1, color);
-            g.fill(x + inset, y + h - 1 - i, x + inset + 1, y + h - i, color);
-            g.fill(x + w - inset - 1, y + h - 1 - i, x + w - inset, y + h - i, color);
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(1f / SS, 1f / SS, 1f);
+        int W = w * SS, H = h * SS, R = r * SS, T = SS, Rin = R - T;
+        g.fill(R, 0, W - R, T, color);
+        g.fill(R, H - T, W - R, H, color);
+        g.fill(0, R, T, H - R, color);
+        g.fill(W - T, R, W, H - R, color);
+        for (int i = 0; i < R; i++) {
+            double dy = R - i - 0.5;
+            double xo = R - Math.sqrt(R * R - dy * dy);
+            int a = (int) Math.ceil(xo);
+            int b = dy >= Rin ? R : (int) Math.ceil(R - Math.sqrt(Rin * Rin - dy * dy));
+            if (b > a) {
+                g.fill(a, i, b, i + 1, color);
+                g.fill(W - b, i, W - a, i + 1, color);
+                g.fill(a, H - 1 - i, b, H - i, color);
+                g.fill(W - b, H - 1 - i, W - a, H - i, color);
+            }
+            float cov = (float) (a - xo);
+            if (cov > 0.03f && a > 0) {
+                int pc = withAlpha(color, cov);
+                g.fill(a - 1, i, a, i + 1, pc);
+                g.fill(W - a, i, W - a + 1, i + 1, pc);
+                g.fill(a - 1, H - 1 - i, a, H - i, pc);
+                g.fill(W - a, H - 1 - i, W - a + 1, H - i, pc);
+            }
         }
+        g.pose().popPose();
     }
 
     private static int cornerInset(int r, int row) {

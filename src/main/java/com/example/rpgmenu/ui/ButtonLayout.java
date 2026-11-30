@@ -17,6 +17,17 @@ public final class ButtonLayout {
     public record Rect(float fx, float fy, int w, int h) {}
 
     private static final Map<String, Rect> MAP = new HashMap<>();
+    private static final Map<String, Boolean> VIS = new HashMap<>();
+
+    /** Is the button shown? Optional (library) buttons are hidden until the user adds them. */
+    public static boolean visible(String id, boolean defaultVisible) {
+        return VIS.getOrDefault(id, defaultVisible);
+    }
+
+    public static void setVisible(String id, boolean v, boolean defaultVisible) {
+        if (v == defaultVisible) VIS.remove(id);
+        else VIS.put(id, v);
+    }
 
     static {
         load();
@@ -42,6 +53,7 @@ public final class ButtonLayout {
 
     public static void clear() {
         MAP.clear();
+        VIS.clear();
     }
 
     public static Rect fromPixels(int x, int y, int w, int h, int sw, int sh) {
@@ -68,6 +80,7 @@ public final class ButtonLayout {
 
     public static void load() {
         MAP.clear();
+        VIS.clear();
         try {
             Path f = file();
             if (!Files.isRegularFile(f)) return;
@@ -76,6 +89,10 @@ public final class ButtonLayout {
                 p.load(r);
             }
             for (String k : p.stringPropertyNames()) {
+                if (k.startsWith("vis.")) {
+                    VIS.put(k.substring(4), Boolean.parseBoolean(p.getProperty(k)));
+                    continue;
+                }
                 if (!k.endsWith(".fx")) continue;
                 String id = k.substring(0, k.length() - 3);
                 try {
@@ -102,6 +119,7 @@ public final class ButtonLayout {
                 p.setProperty(e.getKey() + ".w", String.valueOf(r.w()));
                 p.setProperty(e.getKey() + ".h", String.valueOf(r.h()));
             }
+            for (Map.Entry<String, Boolean> e : VIS.entrySet()) p.setProperty("vis." + e.getKey(), String.valueOf(e.getValue()));
             Files.createDirectories(ThemeConfig.configDir());
             try (Writer w = Files.newBufferedWriter(file())) {
                 p.store(w, "RPG Menu button layout");

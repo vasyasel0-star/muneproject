@@ -31,11 +31,16 @@ public class ButtonSkin {
         for (GuiEventListener c : s.children()) {
             if (!(c instanceof AbstractButton b)) continue;
             if (!(b instanceof Button) && !(b instanceof CycleButton<?>)) continue;
-            if (!b.visible || b.getWidth() < 40) continue;
+            if (!b.visible || b.getWidth() < 10) continue;
             String name = b.getClass().getSimpleName();
             if (name.contains("Icon") || name.contains("Image") || name.contains("PlainText")) continue;
             String text = b.getMessage().getString();
-            if (text.isEmpty()) continue;
+            if (text.isEmpty()) {
+                int rr = Math.min(ThemeConfig.radius, b.getHeight() / 2);
+                Gfx.roundOutline(g, b.getX(), b.getY(), b.getWidth(), b.getHeight(), rr,
+                        b.isHoveredOrFocused() ? ThemeConfig.accentArgb() : (Math.max(90, ThemeConfig.borderAlpha) << 24) | ThemeConfig.border);
+                continue;
+            }
 
             boolean hov = b.active && b.isHoveredOrFocused();
             int x = b.getX(), y = b.getY(), w = b.getWidth(), h = b.getHeight();

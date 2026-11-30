@@ -14,17 +14,17 @@ import net.minecraft.network.chat.Component;
 
 /** In-game settings for RPG Menu: colors, menu, background/effects, player. Changes apply live. */
 public class ThemeSettingsScreen extends Screen {
-    private static final String[] TABS = {"Цвета", "Меню", "Фон и эффекты", "Игрок"};
+    private static final String[] TABS = {"Тема", "Меню", "Фон", "Игрок"};
     private static final String[] PRESET_NAMES = {"Золото", "Океан", "Кровь", "Лес", "Фиолет", "Розовый", "Закат", "Лёд",
             "Минимализм Ч/Б", "Жидкое стекло (Apple)"};
     // accent, border, particles, panel, radius, fillAlpha, borderAlpha, liquid
     private static final int[][] PRESETS = {
-            {0xFFC857, 0xFFFFFF, 0xFFE680, 0x101018, 6, 100, 90, 0}, {0x4FC3F7, 0xB3E5FC, 0x80DEEA, 0x0B1822, 6, 100, 90, 0},
-            {0xE53935, 0xFFCDD2, 0xFF8A80, 0x1A0C0C, 6, 100, 90, 0}, {0x66BB6A, 0xC8E6C9, 0xCCFF90, 0x0E1810, 6, 100, 90, 0},
-            {0xAB47BC, 0xE1BEE7, 0xEA80FC, 0x150C1A, 6, 100, 90, 0}, {0xF06292, 0xF8BBD0, 0xFF80AB, 0x1A0C14, 6, 100, 90, 0},
-            {0xFF7043, 0xFFCCBC, 0xFFAB40, 0x1A100C, 6, 100, 90, 0}, {0x80DEEA, 0xE0F7FA, 0xFFFFFF, 0x0C1418, 6, 100, 90, 0},
+            {0xFFC857, 0xFFFFFF, 0xFFE680, 0x101018, 10, 100, 90, 0}, {0x4FC3F7, 0xB3E5FC, 0x80DEEA, 0x0B1822, 10, 100, 90, 0},
+            {0xE53935, 0xFFCDD2, 0xFF8A80, 0x1A0C0C, 10, 100, 90, 0}, {0x66BB6A, 0xC8E6C9, 0xCCFF90, 0x0E1810, 10, 100, 90, 0},
+            {0xAB47BC, 0xE1BEE7, 0xEA80FC, 0x150C1A, 10, 100, 90, 0}, {0xF06292, 0xF8BBD0, 0xFF80AB, 0x1A0C14, 10, 100, 90, 0},
+            {0xFF7043, 0xFFCCBC, 0xFFAB40, 0x1A100C, 10, 100, 90, 0}, {0x80DEEA, 0xE0F7FA, 0xFFFFFF, 0x0C1418, 10, 100, 90, 0},
             {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0x000000, 0, 170, 80, 0},
-            {0x7CC4FF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 14, 48, 150, 1}};
+            {0x7CC4FF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 18, 48, 150, 1}};
 
     private static int page = 0;
     private static int presetIdx = 0;
@@ -96,7 +96,6 @@ public class ThemeSettingsScreen extends Screen {
         switch (page) {
             case 0 -> {
                 list.add(OptionList.header("Тема"));
-                list.add(OptionList.info("Тема общая: Chronicle берёт цвета отсюда автоматически."));
                 list.add(OptionList.choice("Готовая тема", () -> PRESET_NAMES[presetIdx], d -> {
                     presetIdx = Math.floorMod(presetIdx + d, PRESETS.length);
                     ThemeConfig.accent = PRESETS[presetIdx][0];
@@ -107,47 +106,42 @@ public class ThemeSettingsScreen extends Screen {
                     ThemeConfig.fillAlpha = PRESETS[presetIdx][5];
                     ThemeConfig.borderAlpha = PRESETS[presetIdx][6];
                     ThemeConfig.liquid = PRESETS[presetIdx][7] == 1;
-                }).hint("Один клик меняет сразу акцент, обводку, частицы и цвет панелей"));
-                list.add(OptionList.header("Свои цвета"));
-                list.add(OptionList.color("Акцент (кнопки, заголовок)", () -> ThemeConfig.accent, v -> ThemeConfig.accent = v)
-                        .hint("Верхняя полоса — оттенок, нижняя — тёмный → цвет → белый"));
-                list.add(OptionList.color("Обводка кнопок", () -> ThemeConfig.border, v -> ThemeConfig.border = v));
-                list.add(OptionList.color("Фон кнопок и панелей", () -> ThemeConfig.panel, v -> ThemeConfig.panel = v));
-                list.add(OptionList.color("Цвет частиц", () -> ThemeConfig.fireflyColor, v -> ThemeConfig.fireflyColor = v)
-                        .hint("Для светлячков и искр. Снег всегда белый, звёзды — естественных оттенков"));
+                }).hint("Один клик меняет акцент, обводку, частицы, панели и скругление"));
+                list.add(OptionList.header("Цвета"));
+                list.add(OptionList.color("Акцент", () -> ThemeConfig.accent, v -> ThemeConfig.accent = v));
+                list.add(OptionList.color("Обводка", () -> ThemeConfig.border, v -> ThemeConfig.border = v));
+                list.add(OptionList.color("Фон кнопок", () -> ThemeConfig.panel, v -> ThemeConfig.panel = v));
+                list.add(OptionList.color("Цвет частиц", () -> ThemeConfig.fireflyColor, v -> ThemeConfig.fireflyColor = v));
+                list.add(OptionList.header("Форма"));
+                list.add(OptionList.slider("Скругление", 0, 24, () -> ThemeConfig.radius, v -> ThemeConfig.radius = v, " px")
+                        .hint("Настоящее круглое скругление со сглаживанием; 24 — почти капсула"));
+                list.add(OptionList.slider("Прозрачность заливки", 0, 255, () -> ThemeConfig.fillAlpha, v -> ThemeConfig.fillAlpha = v, ""));
+                list.add(OptionList.slider("Прозрачность обводки", 0, 255, () -> ThemeConfig.borderAlpha, v -> ThemeConfig.borderAlpha = v, ""));
             }
             case 1 -> {
                 list.add(OptionList.header("Расположение"));
-                list.add(OptionList.button("Изменить расположение кнопок главного меню…", () -> mc.setScreen(new LayoutEditorScreen(this)))
-                        .hint("Двигай кнопки мышью куда угодно: «Продолжить» наверх, «Выйти» вниз и т.д."));
+                list.add(OptionList.button("Редактор: кнопки, игрок, библиотека…", () -> mc.setScreen(new LayoutEditorScreen(this)))
+                        .hint("Двигай, меняй размер, скрывай и добавляй кнопки, перемещай персонажа"));
                 list.add(OptionList.header("Кнопки"));
-                list.add(OptionList.toggle("Тема на ванильных кнопках (пауза, настройки...)", () -> ThemeConfig.themeVanillaButtons, v -> ThemeConfig.themeVanillaButtons = v)
-                        .hint("Кнопки Minecraft вне нашего меню тоже получают цвета выбранной темы"));
-                list.add(OptionList.toggle("Создание мира: наше меню первым", () -> ThemeConfig.createWorldFirst, v -> ThemeConfig.createWorldFirst = v)
-                        .hint("Выключи, чтобы сразу открывалось стандартное окно создания мира"));
-                list.add(OptionList.slider("Размер кнопок меню", 80, 120, () -> ThemeConfig.buttonScale, v -> ThemeConfig.buttonScale = v, " %")
-                        .hint("80 — мелкие кнопки, 100 — обычные, 120 — увеличенные (применится при открытии меню)"));
+                list.add(OptionList.slider("Размер кнопок", 80, 120, () -> ThemeConfig.buttonScale, v -> ThemeConfig.buttonScale = v, " %"));
                 list.add(OptionList.slider("Сдвиг при наведении", 0, 24, () -> ThemeConfig.slide, v -> ThemeConfig.slide = v, " px"));
-                list.add(OptionList.slider("Прозрачность заливки", 0, 255, () -> ThemeConfig.fillAlpha, v -> ThemeConfig.fillAlpha = v, ""));
-                list.add(OptionList.slider("Прозрачность обводки", 0, 255, () -> ThemeConfig.borderAlpha, v -> ThemeConfig.borderAlpha = v, ""));
-                list.add(OptionList.slider("Скругление углов", 0, 12, () -> ThemeConfig.radius, v -> ThemeConfig.radius = v, " px"));
-                list.add(OptionList.toggle("Жидкое стекло (блики как в iOS)", () -> ThemeConfig.liquid, v -> ThemeConfig.liquid = v));
-                list.add(OptionList.toggle("Звук при наведении", () -> ThemeConfig.hoverSound, v -> ThemeConfig.hoverSound = v));
+                list.add(OptionList.toggle("Тема на ванильных кнопках", () -> ThemeConfig.themeVanillaButtons, v -> ThemeConfig.themeVanillaButtons = v)
+                        .hint("Пауза, настройки и другие экраны получают цвета темы"));
+                list.add(OptionList.toggle("Создание мира: наше меню первым", () -> ThemeConfig.createWorldFirst, v -> ThemeConfig.createWorldFirst = v));
                 list.add(OptionList.header("Главный экран"));
                 list.add(OptionList.slider("Размер логотипа", 12, 32, () -> ThemeConfig.logoScale, v -> ThemeConfig.logoScale = v, " /10"));
                 list.add(OptionList.toggle("Переливание логотипа", () -> ThemeConfig.titleShimmer, v -> ThemeConfig.titleShimmer = v));
                 list.add(OptionList.toggle("Версия и число модов", () -> ThemeConfig.showBadge, v -> ThemeConfig.showBadge = v));
                 list.add(OptionList.toggle("Часы и дата", () -> ThemeConfig.showClock, v -> ThemeConfig.showClock = v));
                 list.add(OptionList.toggle("Подсказки внизу", () -> ThemeConfig.showTips, v -> ThemeConfig.showTips = v));
-                list.add(OptionList.info("Меню перестраивается при следующем открытии главного экрана."));
             }
             case 2 -> {
                 list.add(OptionList.header("Фон"));
                 list.add(OptionList.choice("Источник фона", () -> ThemeConfig.BG_MODES[ThemeConfig.bgMode], d -> {
                     ThemeConfig.bgMode = Math.floorMod(ThemeConfig.bgMode + d, ThemeConfig.BG_MODES.length);
                     Backdrop.reload();
-                }).hint("Скриншоты, свой фон (config/rpgmenu_bg.png), панорама/плитка Minecraft или папка фонов из других версий"));
-                list.add(OptionList.button("Открыть папку фонов (кидай сюда PNG из других версий)", () -> {
+                }));
+                list.add(OptionList.button("Открыть папку фонов", () -> {
                     java.nio.file.Path d = ThemeConfig.configDir().resolve("rpgmenu_backgrounds");
                     try {
                         java.nio.file.Files.createDirectories(d);
@@ -157,31 +151,25 @@ public class ThemeSettingsScreen extends Screen {
                 }));
                 list.add(OptionList.slider("Смена слайдов", 3, 60, () -> ThemeConfig.slideshowSec, v -> ThemeConfig.slideshowSec = v, " c"));
                 list.add(OptionList.slider("Затемнение", 0, 100, () -> ThemeConfig.dim, v -> ThemeConfig.dim = v, " %"));
-                list.add(OptionList.slider("Параллакс за мышью", 0, 22, () -> ThemeConfig.parallax, v -> ThemeConfig.parallax = v, " px"));
-                list.add(OptionList.toggle("Виньетка по краям", () -> ThemeConfig.vignette, v -> ThemeConfig.vignette = v));
-                list.add(OptionList.toggle("Фон на всех экранах вне мира", () -> ThemeConfig.backdropEverywhere, v -> ThemeConfig.backdropEverywhere = v)
-                        .hint("Настройки, выбор языка, создание мира и т.д. получают тот же фон"));
-                list.add(OptionList.button("Обновить фон (перечитать скриншоты)", Backdrop::reload));
+                list.add(OptionList.slider("Параллакс", 0, 22, () -> ThemeConfig.parallax, v -> ThemeConfig.parallax = v, " px"));
+                list.add(OptionList.toggle("Виньетка", () -> ThemeConfig.vignette, v -> ThemeConfig.vignette = v));
+                list.add(OptionList.toggle("Фон на всех экранах вне мира", () -> ThemeConfig.backdropEverywhere, v -> ThemeConfig.backdropEverywhere = v));
                 list.add(OptionList.header("Частицы"));
                 list.add(OptionList.toggle("Включить частицы", () -> ThemeConfig.fireflies, v -> ThemeConfig.fireflies = v));
                 list.add(OptionList.choice("Вид", () -> ThemeConfig.PARTICLE_MODES[ThemeConfig.particleMode],
                         d -> ThemeConfig.particleMode = Math.floorMod(ThemeConfig.particleMode + d, ThemeConfig.PARTICLE_MODES.length)));
                 list.add(OptionList.slider("Количество", 0, 200, () -> ThemeConfig.fireflyCount, v -> ThemeConfig.fireflyCount = v, ""));
-                list.add(OptionList.button("Открыть папку config", () -> Util.getPlatform().openFile(ThemeConfig.configDir().toFile())));
             }
             default -> {
-                list.add(OptionList.header("Персонаж на главном экране"));
+                list.add(OptionList.header("Персонаж"));
                 list.add(OptionList.toggle("Показывать персонажа", () -> ThemeConfig.showPlayer, v -> ThemeConfig.showPlayer = v));
-                list.add(OptionList.slider("Размер", 50, 150, () -> ThemeConfig.playerScale, v -> ThemeConfig.playerScale = v, " %"));
+                list.add(OptionList.slider("Размер", 30, 250, () -> ThemeConfig.playerScale, v -> ThemeConfig.playerScale = v, " %"));
                 list.add(OptionList.toggle("Следит за курсором", () -> ThemeConfig.playerFollowMouse, v -> ThemeConfig.playerFollowMouse = v));
-                list.add(OptionList.toggle("Дыхание (idle-анимация)", () -> ThemeConfig.playerIdle, v -> ThemeConfig.playerIdle = v));
+                list.add(OptionList.toggle("Дыхание", () -> ThemeConfig.playerIdle, v -> ThemeConfig.playerIdle = v));
                 list.add(OptionList.header("Скин"));
-                list.add(OptionList.info("Скин берётся из твоего аккаунта. Для пиратки — положи файл"));
-                list.add(OptionList.info("config/rpgmenu_skin.png (64x64) и включи пункт ниже."));
-                list.add(OptionList.toggle("Свой скин из config/rpgmenu_skin.png", () -> ThemeConfig.useCustomSkin, v -> ThemeConfig.useCustomSkin = v));
-                list.add(OptionList.toggle("Тонкие руки (Alex)", () -> ThemeConfig.skinSlim, v -> ThemeConfig.skinSlim = v)
-                        .hint("Только для своего файла скина"));
-                list.add(OptionList.button("Открыть папку config", () -> Util.getPlatform().openFile(ThemeConfig.configDir().toFile())));
+                list.add(OptionList.toggle("Свой скин (config/rpgmenu_skin.png)", () -> ThemeConfig.useCustomSkin, v -> ThemeConfig.useCustomSkin = v)
+                        .hint("Нужен PNG 64x64; для пиратки удобно"));
+                list.add(OptionList.toggle("Тонкие руки (Alex)", () -> ThemeConfig.skinSlim, v -> ThemeConfig.skinSlim = v));
             }
         }
     }

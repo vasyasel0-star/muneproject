@@ -127,7 +127,17 @@ public class RpgTitleScreen extends Screen {
         }
     }
 
-    /** Стандартная раскладка кнопок для экрана width x height. */
+    /** Library buttons: id, label. Hidden by default. */
+    public static final String[][] OPTIONAL = {
+            {"create", "Создать мир"}, {"screens", "Папка скриншотов"}, {"modsdir", "Папка модов"}, {"cfgdir", "Папка config"}
+    };
+
+    public static boolean isOptional(String id) {
+        for (String[] o : OPTIONAL) if (o[0].equals(id)) return true;
+        return false;
+    }
+
+    /** Standard layout of buttons для экрана width x height. */
     public static List<Slot> defaultSlots(int width, int height) {
         float bs = ThemeConfig.buttonScale / 100f;
         int left = 40, bw = Math.round(220 * bs);
@@ -157,6 +167,12 @@ public class RpgTitleScreen extends Screen {
         l.add(new Slot("lang", "Lg", 2, rx, ry, s, s, "Язык"));
         rx -= 44 + gap;
         l.add(new Slot("theme", "Тема", 4, rx, ry, 44, s, "Настройки RPG Menu: цвета, фон, игрок"));
+        // library: hidden until added in the layout editor
+        y += stepBtn;
+        for (String[] o : OPTIONAL) {
+            l.add(new Slot(o[0], o[1], 0, left, y, bw, hBtn, null));
+            y += stepBtn;
+        }
         return l;
     }
 
@@ -180,6 +196,10 @@ public class RpgTitleScreen extends Screen {
             case "exit" -> mc::stop;
             case "dir" -> () -> Util.getPlatform().openFile(mc.gameDirectory);
             case "access" -> () -> mc.setScreen(new AccessibilityOptionsScreen(this, mc.options));
+            case "create" -> () -> net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.openFresh(mc, this);
+            case "screens" -> () -> Util.getPlatform().openFile(new java.io.File(mc.gameDirectory, "screenshots"));
+            case "modsdir" -> () -> Util.getPlatform().openFile(new java.io.File(mc.gameDirectory, "mods"));
+            case "cfgdir" -> () -> Util.getPlatform().openFile(ThemeConfig.configDir().toFile());
             case "lang" -> () -> mc.setScreen(new LanguageSelectScreen(this, mc.options, mc.getLanguageManager()));
             default -> () -> mc.setScreen(new ThemeSettingsScreen(this));
         };
@@ -188,6 +208,7 @@ public class RpgTitleScreen extends Screen {
     @Override
     protected void init() {
         for (Slot s : slots(width, height)) {
+            if (!ButtonLayout.visible(s.id(), !isOptional(s.id()))) continue;
             GlassButton b = new GlassButton(s.x(), s.y(), s.w(), s.h(), Component.literal(s.label()), action(s.id()));
             switch (s.kind()) {
                 case 0 -> b.scaled();
@@ -318,6 +339,21 @@ public class RpgTitleScreen extends Screen {
         }
     }
 
+    /** Default player centre, or the one saved by the layout editor. */
+    public static float[] playerCenter(int w, int h) {
+        ButtonLayout.Rect r = ButtonLayout.get("player");
+        return r == null ? new float[] {w * 0.72f, h * 0.52f} : new float[] {r.fx() * w, r.fy() * h};
+    }
+
+    public static float[] playerCenterDefault(int w, int h) {
+        return new float[] {w * 0.72f, h * 0.52f};
+    }
+
+    /** Pixels per block for the menu character. */
+    public static float playerBlock(int h) {
+        return h * 0.8f / 2f * ThemeConfig.playerScale / 100f;
+    }
+
     private void renderPlayer(GuiGraphics g, int mx, int my, float k) {
         ResourceLocation tex = null;
         boolean slim = false;
@@ -332,8 +368,9 @@ public class RpgTitleScreen extends Screen {
         }
         ensureModel(slim);
 
-        float cx = width * 0.72f, cy = height * 0.52f;
-        float s = height * 0.8f / 2f * ThemeConfig.playerScale / 100f; // model is 2 blocks tall; s = pixels per block
+        float[] pp = playerCenter(width, height);
+        float cx = pp[0], cy = pp[1];
+        float s = playerBlock(height); // model is 2 blocks tall; s = pixels per block
 
         float t = Util.getMillis() / 1000f;
         float targetYaw = 0f, headYaw = 0f, headPitch = 0f;
