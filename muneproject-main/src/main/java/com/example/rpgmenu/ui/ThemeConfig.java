@@ -1,0 +1,164 @@
+package com.example.rpgmenu.ui;
+
+import net.neoforged.fml.loading.FMLPaths;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+
+/** All user-tunable look & feel options, stored in config/rpgmenu.properties. */
+public final class ThemeConfig {
+    // colors (RGB)
+    public static int accent, border, fireflyColor, panel;
+    // numbers
+    public static int fillAlpha, borderAlpha, dim, parallax, fireflyCount, slide, playerScale, radius, logoScale, buttonScale;
+    public static int bgMode, particleMode, slideshowSec;
+    // flags
+    public static boolean fireflies, vignette, showPlayer, hoverSound, showClock, showTips, titleShimmer, showBadge;
+    public static boolean createWorldFirst, themeVanillaButtons;
+    public static boolean backdropEverywhere, playerFollowMouse, playerIdle, useCustomSkin, skinSlim, liquid;
+    // text
+    public static String title, subtitle;
+
+    public static final String[] BG_MODES = {"Последний скриншот", "Слайдшоу скриншотов", "Свой фон (config/rpgmenu_bg.png)", "Градиент",
+            "Ванильная панорама Minecraft", "Стоковый фон Minecraft (плитка)", "Папка фонов (config/rpgmenu_backgrounds)"};
+    public static final String[] PARTICLE_MODES = {"Светлячки", "Снег", "Искры", "Звёзды"};
+
+    static {
+        resetDefaults();
+        load();
+    }
+
+    private ThemeConfig() {}
+
+    public static void resetDefaults() {
+        accent = 0xFFC857; border = 0xFFFFFF; fireflyColor = 0xFFE680; panel = 0x101018;
+        fillAlpha = 100; borderAlpha = 90; dim = 40; parallax = 12; fireflyCount = 40; slide = 8;
+        playerScale = 70; radius = 6; logoScale = 24; buttonScale = 100;
+        bgMode = 0; particleMode = 0; slideshowSec = 12;
+        fireflies = true; vignette = true; showPlayer = true; hoverSound = true; showClock = true;
+        showTips = true; titleShimmer = true; showBadge = true;
+        backdropEverywhere = true; playerFollowMouse = true; playerIdle = true; useCustomSkin = true; skinSlim = false;
+        liquid = false;
+        createWorldFirst = true; themeVanillaButtons = true;
+        title = "MINECRAFT"; subtitle = "";
+    }
+
+    public static int accentArgb() {
+        return 0xFF000000 | accent;
+    }
+
+    public static Path configDir() {
+        return FMLPaths.CONFIGDIR.get();
+    }
+
+    private static Path file() {
+        return configDir().resolve("rpgmenu.properties");
+    }
+
+    // ---- one list of keys for both load and save ----
+
+    private static int ci(Properties p, boolean save, String k, int v) {
+        if (save) {
+            p.setProperty(k, String.valueOf(v));
+            return v;
+        }
+        try {
+            return Integer.parseInt(p.getProperty(k, String.valueOf(v)).trim());
+        } catch (Exception e) {
+            return v;
+        }
+    }
+
+    private static boolean cb(Properties p, boolean save, String k, boolean v) {
+        if (save) {
+            p.setProperty(k, String.valueOf(v));
+            return v;
+        }
+        return Boolean.parseBoolean(p.getProperty(k, String.valueOf(v)).trim());
+    }
+
+    private static String cs(Properties p, boolean save, String k, String v) {
+        if (save) {
+            p.setProperty(k, v);
+            return v;
+        }
+        return p.getProperty(k, v);
+    }
+
+    private static int clamp(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private static void sync(Properties p, boolean s) {
+        accent = ci(p, s, "accent", accent) & 0xFFFFFF;
+        border = ci(p, s, "border", border) & 0xFFFFFF;
+        fireflyColor = ci(p, s, "fireflyColor", fireflyColor) & 0xFFFFFF;
+        panel = ci(p, s, "panel", panel) & 0xFFFFFF;
+
+        fillAlpha = clamp(ci(p, s, "fillAlpha", fillAlpha), 0, 255);
+        borderAlpha = clamp(ci(p, s, "borderAlpha", borderAlpha), 0, 255);
+        dim = clamp(ci(p, s, "dim", dim), 0, 100);
+        parallax = clamp(ci(p, s, "parallax", parallax), 0, 22);
+        fireflyCount = clamp(ci(p, s, "fireflyCount", fireflyCount), 0, 200);
+        slide = clamp(ci(p, s, "slide", slide), 0, 24);
+        playerScale = clamp(ci(p, s, "playerScale", playerScale), 50, 150);
+        radius = clamp(ci(p, s, "radius", radius), 0, 12);
+        logoScale = clamp(ci(p, s, "logoScale", logoScale), 12, 32);
+        buttonScale = clamp(ci(p, s, "buttonScale", buttonScale), 80, 120);
+        bgMode = clamp(ci(p, s, "bgMode", bgMode), 0, BG_MODES.length - 1);
+        particleMode = clamp(ci(p, s, "particleMode", particleMode), 0, PARTICLE_MODES.length - 1);
+        slideshowSec = clamp(ci(p, s, "slideshowSec", slideshowSec), 3, 120);
+
+        fireflies = cb(p, s, "particles", fireflies);
+        vignette = cb(p, s, "vignette", vignette);
+        showPlayer = cb(p, s, "showPlayer", showPlayer);
+        hoverSound = cb(p, s, "hoverSound", hoverSound);
+        showClock = cb(p, s, "showClock", showClock);
+        showTips = cb(p, s, "showTips", showTips);
+        titleShimmer = cb(p, s, "titleShimmer", titleShimmer);
+        showBadge = cb(p, s, "showBadge", showBadge);
+        backdropEverywhere = cb(p, s, "backdropEverywhere", backdropEverywhere);
+        playerFollowMouse = cb(p, s, "playerFollowMouse", playerFollowMouse);
+        playerIdle = cb(p, s, "playerIdle", playerIdle);
+        useCustomSkin = cb(p, s, "useCustomSkin", useCustomSkin);
+        skinSlim = cb(p, s, "skinSlim", skinSlim);
+        liquid = cb(p, s, "liquid", liquid);
+        createWorldFirst = cb(p, s, "createWorldFirst", createWorldFirst);
+        themeVanillaButtons = cb(p, s, "themeVanillaButtons", themeVanillaButtons);
+        if (s) p.setProperty("cfgVersion", "2");
+
+        title = cs(p, s, "title", title);
+        subtitle = cs(p, s, "subtitle", subtitle);
+    }
+
+    public static void load() {
+        try {
+            Path f = file();
+            if (!Files.isRegularFile(f)) return;
+            Properties p = new Properties();
+            try (Reader r = Files.newBufferedReader(f)) {
+                p.load(r);
+            }
+            sync(p, false);
+            String ver = p.getProperty("cfgVersion");
+            if (ver == null || ver.trim().compareTo("2") < 0) playerScale = 70; // new base size of the menu character
+            if ("RPG EDITION".equals(subtitle)) subtitle = ""; // old default, no longer wanted
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void save() {
+        try {
+            Properties p = new Properties();
+            sync(p, true);
+            Files.createDirectories(configDir());
+            try (Writer w = Files.newBufferedWriter(file())) {
+                p.store(w, "RPG Menu theme");
+            }
+        } catch (Exception ignored) {
+        }
+    }
+}
