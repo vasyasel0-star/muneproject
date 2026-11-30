@@ -1,6 +1,7 @@
 package com.example.rpgmenu;
 
 import com.example.rpgmenu.ui.Backdrop;
+import com.example.rpgmenu.ui.ButtonStyles;
 import com.example.rpgmenu.ui.GlassButton;
 import com.example.rpgmenu.ui.OptionList;
 import com.example.rpgmenu.ui.ThemeConfig;
@@ -14,9 +15,10 @@ import net.minecraft.network.chat.Component;
 
 /** In-game settings for RPG Menu: colors, menu, background/effects, player. Changes apply live. */
 public class ThemeSettingsScreen extends Screen {
-    private static final String[] TABS = {"Тема", "Меню", "Фон", "Игрок"};
+    private static final String[] TABS = {"Тема", "Меню", "Фон", "Игрок", "Статистика"};
     private static final String[] PRESET_NAMES = {"Золото", "Океан", "Кровь", "Лес", "Фиолет", "Розовый", "Закат", "Лёд",
-            "Минимализм Ч/Б", "Жидкое стекло (Apple)"};
+            "Минимализм Ч/Б", "Жидкое стекло (Apple)", "Матрица", "Мята", "Лаванда", "Сумерки", "Золотой час", "Сакура",
+            "Кофе", "Киберпанк", "Изумруд", "Графит", "Рубин", "Лава", "Космос"};
     // accent, border, particles, panel, radius, fillAlpha, borderAlpha, liquid
     private static final int[][] PRESETS = {
             {0xFFC857, 0xFFFFFF, 0xFFE680, 0x101018, 10, 100, 90, 0}, {0x4FC3F7, 0xB3E5FC, 0x80DEEA, 0x0B1822, 10, 100, 90, 0},
@@ -24,7 +26,25 @@ public class ThemeSettingsScreen extends Screen {
             {0xAB47BC, 0xE1BEE7, 0xEA80FC, 0x150C1A, 10, 100, 90, 0}, {0xF06292, 0xF8BBD0, 0xFF80AB, 0x1A0C14, 10, 100, 90, 0},
             {0xFF7043, 0xFFCCBC, 0xFFAB40, 0x1A100C, 10, 100, 90, 0}, {0x80DEEA, 0xE0F7FA, 0xFFFFFF, 0x0C1418, 10, 100, 90, 0},
             {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0x000000, 0, 170, 80, 0},
-            {0x7CC4FF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 18, 48, 150, 1}};
+            {0x7CC4FF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 18, 48, 150, 1},
+            {0x00E676, 0x69F0AE, 0x00FF88, 0x06120A, 10, 100, 90, 0}, {0x4DD0B5, 0xB2DFDB, 0x80CBC4, 0x0A1A18, 10, 100, 90, 0},
+            {0xB39DDB, 0xD1C4E9, 0xCE93D8, 0x14101C, 10, 100, 90, 0}, {0x7986CB, 0xC5CAE9, 0x9FA8DA, 0x0D0F1E, 10, 100, 90, 0},
+            {0xFFB300, 0xFFE082, 0xFFD54F, 0x1A1408, 10, 100, 90, 0}, {0xF48FB1, 0xFCE4EC, 0xF8BBD0, 0x1C1017, 12, 100, 90, 0},
+            {0xC8A27A, 0xEBD9C3, 0xD7B98E, 0x1A1410, 8, 110, 90, 0}, {0xFFEE00, 0x00E5FF, 0xFF2BD6, 0x0B0B14, 3, 120, 140, 0},
+            {0x26A69A, 0xB2DFDB, 0x69F0AE, 0x081614, 10, 100, 90, 0}, {0x90A4AE, 0xCFD8DC, 0xB0BEC5, 0x121416, 6, 130, 80, 0},
+            {0xD81B60, 0xF8BBD0, 0xFF5C8D, 0x1A0A12, 10, 100, 90, 0}, {0xFF5722, 0xFFAB91, 0xFF9800, 0x1A0C08, 8, 100, 90, 0},
+            {0x5C6BC0, 0xE8EAF6, 0xFFFFFF, 0x05060F, 14, 90, 90, 0}};
+
+    /** Index of the preset that matches the current colors exactly, or -1 if the user changed something. */
+    private static int matchPreset() {
+        for (int i = 0; i < PRESETS.length; i++) {
+            int[] p = PRESETS[i];
+            if (ThemeConfig.accent == p[0] && ThemeConfig.border == p[1] && ThemeConfig.fireflyColor == p[2]
+                    && ThemeConfig.panel == p[3] && ThemeConfig.radius == p[4] && ThemeConfig.fillAlpha == p[5]
+                    && ThemeConfig.borderAlpha == p[6] && ThemeConfig.liquid == (p[7] == 1)) return i;
+        }
+        return -1;
+    }
 
     private static int page = 0;
     private static int presetIdx = 0;
@@ -96,8 +116,9 @@ public class ThemeSettingsScreen extends Screen {
         switch (page) {
             case 0 -> {
                 list.add(OptionList.header("Тема"));
-                list.add(OptionList.choice("Готовая тема", () -> PRESET_NAMES[presetIdx], d -> {
-                    presetIdx = Math.floorMod(presetIdx + d, PRESETS.length);
+                list.add(OptionList.choice("Готовая тема", () -> matchPreset() >= 0 ? PRESET_NAMES[matchPreset()] : "Пользовательская", d -> {
+                    int cur = matchPreset();
+                    presetIdx = Math.floorMod((cur >= 0 ? cur : presetIdx) + d, PRESETS.length);
                     ThemeConfig.accent = PRESETS[presetIdx][0];
                     ThemeConfig.border = PRESETS[presetIdx][1];
                     ThemeConfig.fireflyColor = PRESETS[presetIdx][2];
@@ -113,6 +134,9 @@ public class ThemeSettingsScreen extends Screen {
                 list.add(OptionList.color("Фон кнопок", () -> ThemeConfig.panel, v -> ThemeConfig.panel = v));
                 list.add(OptionList.color("Цвет частиц", () -> ThemeConfig.fireflyColor, v -> ThemeConfig.fireflyColor = v));
                 list.add(OptionList.header("Форма"));
+                list.add(OptionList.choice("Стиль кнопок", () -> ButtonStyles.NAMES[ThemeConfig.buttonStyle],
+                        d -> ThemeConfig.buttonStyle = Math.floorMod(ThemeConfig.buttonStyle + d, ButtonStyles.NAMES.length))
+                        .hint("Стекло, классика, Bedrock, плоский, контур, неон, ретро и другие"));
                 list.add(OptionList.slider("Скругление", 0, 24, () -> ThemeConfig.radius, v -> ThemeConfig.radius = v, " px")
                         .hint("Настоящее круглое скругление со сглаживанием; 24 — почти капсула"));
                 list.add(OptionList.slider("Прозрачность заливки", 0, 255, () -> ThemeConfig.fillAlpha, v -> ThemeConfig.fillAlpha = v, ""));
@@ -159,6 +183,16 @@ public class ThemeSettingsScreen extends Screen {
                 list.add(OptionList.choice("Вид", () -> ThemeConfig.PARTICLE_MODES[ThemeConfig.particleMode],
                         d -> ThemeConfig.particleMode = Math.floorMod(ThemeConfig.particleMode + d, ThemeConfig.PARTICLE_MODES.length)));
                 list.add(OptionList.slider("Количество", 0, 200, () -> ThemeConfig.fireflyCount, v -> ThemeConfig.fireflyCount = v, ""));
+            }
+            case 4 -> {
+                list.add(OptionList.header("Статистика и достижения"));
+                list.add(OptionList.button("Открыть статистику и достижения", () -> mc.setScreen(new com.chronicle.ChronicleScreen(this, com.chronicle.ChronicleScreen.ALL, 0))));
+                list.add(OptionList.choice("Свой экран достижений", () -> com.chronicle.Theme.cfg().replaceAdv ? "вкл" : "выкл", d -> com.chronicle.Theme.cycle(0, 1))
+                        .hint("Заменяет ванильный экран достижений (клавиша L)"));
+                list.add(OptionList.choice("Своя статистика", () -> com.chronicle.Theme.cfg().replaceStats ? "вкл" : "выкл", d -> com.chronicle.Theme.cycle(1, 1)));
+                list.add(OptionList.choice("Стиль достижений", () -> net.minecraft.client.resources.language.I18n.get("chronicle.style." + com.chronicle.Theme.STYLE_KEYS[com.chronicle.Theme.cfg().advStyle]),
+                        d -> com.chronicle.Theme.cycle(2, d)));
+                list.add(OptionList.choice("Масштаб окна", () -> com.chronicle.Theme.cfg().uiScale + " %", d -> com.chronicle.Theme.cycle(3, d)));
             }
             default -> {
                 list.add(OptionList.header("Персонаж"));

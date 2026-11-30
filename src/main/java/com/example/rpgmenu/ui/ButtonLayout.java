@@ -71,8 +71,8 @@ public final class ButtonLayout {
 
     /** Переводит сохранённую долю в пиксели для экрана sw x sh. */
     public static int[] resolve(Rect r, int sw, int sh) {
-        int w = Math.max(16, Math.min(r.w(), sw));
-        int h = Math.max(12, Math.min(r.h(), sh));
+        int w = Math.max(8, Math.min(r.w(), sw));
+        int h = Math.max(8, Math.min(r.h(), sh));
         int x = Math.round(r.fx() * Math.max(0, sw - w));
         int y = Math.round(r.fy() * Math.max(0, sh - h));
         return new int[] {x, y, w, h};

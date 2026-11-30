@@ -14,7 +14,7 @@ public final class ThemeConfig {
     public static int accent, border, fireflyColor, panel;
     // numbers
     public static int fillAlpha, borderAlpha, dim, parallax, fireflyCount, slide, playerScale, radius, logoScale, buttonScale;
-    public static int bgMode, particleMode, slideshowSec;
+    public static int bgMode, particleMode, slideshowSec, buttonStyle;
     // flags
     public static boolean fireflies, vignette, showPlayer, hoverSound, showClock, showTips, titleShimmer, showBadge;
     public static boolean createWorldFirst, themeVanillaButtons;
@@ -37,7 +37,7 @@ public final class ThemeConfig {
         accent = 0xFFC857; border = 0xFFFFFF; fireflyColor = 0xFFE680; panel = 0x101018;
         fillAlpha = 100; borderAlpha = 90; dim = 40; parallax = 12; fireflyCount = 40; slide = 8;
         playerScale = 70; radius = 10; logoScale = 24; buttonScale = 100;
-        bgMode = 0; particleMode = 0; slideshowSec = 12;
+        bgMode = 0; particleMode = 0; slideshowSec = 12; buttonStyle = 0;
         fireflies = true; vignette = true; showPlayer = true; hoverSound = true; showClock = true;
         showTips = true; titleShimmer = true; showBadge = true;
         backdropEverywhere = true; playerFollowMouse = true; playerIdle = true; useCustomSkin = true; skinSlim = false;
@@ -106,11 +106,12 @@ public final class ThemeConfig {
         slide = clamp(ci(p, s, "slide", slide), 0, 24);
         playerScale = clamp(ci(p, s, "playerScale", playerScale), 30, 250);
         radius = clamp(ci(p, s, "radius", radius), 0, 24);
-        logoScale = clamp(ci(p, s, "logoScale", logoScale), 12, 32);
+        logoScale = clamp(ci(p, s, "logoScale", logoScale), 8, 60);
         buttonScale = clamp(ci(p, s, "buttonScale", buttonScale), 80, 120);
         bgMode = clamp(ci(p, s, "bgMode", bgMode), 0, BG_MODES.length - 1);
         particleMode = clamp(ci(p, s, "particleMode", particleMode), 0, PARTICLE_MODES.length - 1);
         slideshowSec = clamp(ci(p, s, "slideshowSec", slideshowSec), 3, 120);
+        buttonStyle = clamp(ci(p, s, "buttonStyle", buttonStyle), 0, ButtonStyles.NAMES.length - 1);
 
         fireflies = cb(p, s, "particles", fireflies);
         vignette = cb(p, s, "vignette", vignette);

@@ -1,6 +1,11 @@
 package com.example.rpgmenu.ui;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
 
 public final class Gfx {
     private Gfx() {}
@@ -66,47 +71,67 @@ public final class Gfx {
         return new float[]{h, max == 0 ? 0 : d / max, max};
     }
 
-    /** Supersampling factor for anti-aliased round shapes (1 GUI pixel = SS sub-pixels). */
-    private static final int SS = 3;
+    private static final int K = 2; // texels per GUI pixel in the baked corner textures
+    private static final java.util.Map<Integer, ResourceLocation> TEX = new java.util.HashMap<>();
 
-    private static int withAlpha(int color, float k) {
-        int a = Math.round((color >>> 24) * Math.max(0f, Math.min(1f, k)));
-        return (a << 24) | (color & 0xFFFFFF);
+    /** Bakes (once per radius) an anti-aliased rounded rect / ring texture; drawing it costs 9 quads instead of hundreds of fills. */
+    private static ResourceLocation tex(int r, boolean ring) {
+        int key = r * 2 + (ring ? 1 : 0);
+        ResourceLocation id = TEX.get(key);
+        if (id != null) return id;
+        int R = r * K, T = 2 * R + 4;
+        NativeImage img = new NativeImage(T, T, true);
+        double half = T / 2.0, inner = half - R;
+        for (int y = 0; y < T; y++) {
+            for (int x = 0; x < T; x++) {
+                double qx = Math.abs(x + 0.5 - half) - inner, qy = Math.abs(y + 0.5 - half) - inner;
+                double sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - R;
+                double cov = Math.max(0, Math.min(1, 0.5 - sd));
+                if (ring) cov = Math.max(0, cov - Math.max(0, Math.min(1, 0.5 - (sd + K))));
+                img.setPixelRGBA(x, y, ((int) Math.round(cov * 255) << 24) | 0xFFFFFF);
+            }
+        }
+        id = ResourceLocation.fromNamespaceAndPath("rpgmenu", "rr/" + key);
+        DynamicTexture dt = new DynamicTexture(img);
+        dt.setFilter(true, false);
+        Minecraft.getInstance().getTextureManager().register(id, dt);
+        TEX.put(key, id);
+        return id;
     }
 
-    /** Anti-aliased rounded rectangle: true circular corners, smooth edge (sub-pixel coverage). */
+    private static void nine(GuiGraphics g, int x, int y, int w, int h, int r, int color, boolean ring) {
+        ResourceLocation t = tex(r, ring);
+        int R = r * K, T = 2 * R + 4, mw = w - 2 * r, mh = h - 2 * r;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        g.setColor(((color >> 16) & 255) / 255f, ((color >> 8) & 255) / 255f, (color & 255) / 255f, (color >>> 24) / 255f);
+        g.blit(t, x, y, r, r, 0, 0, R, R, T, T);
+        g.blit(t, x + w - r, y, r, r, T - R, 0, R, R, T, T);
+        g.blit(t, x, y + h - r, r, r, 0, T - R, R, R, T, T);
+        g.blit(t, x + w - r, y + h - r, r, r, T - R, T - R, R, R, T, T);
+        if (mw > 0) {
+            g.blit(t, x + r, y, mw, r, R, 0, 4, R, T, T);
+            g.blit(t, x + r, y + h - r, mw, r, R, T - R, 4, R, T, T);
+        }
+        if (mh > 0) {
+            g.blit(t, x, y + r, r, mh, 0, R, R, 4, T, T);
+            g.blit(t, x + w - r, y + r, r, mh, T - R, R, R, 4, T, T);
+        }
+        if (!ring && mw > 0 && mh > 0) g.blit(t, x + r, y + r, mw, mh, R, R, 4, 4, T, T);
+        g.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /** Anti-aliased rounded rectangle with truly circular corners. */
     public static void roundRect(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w, h) / 2);
         if (r <= 0) {
             g.fill(x, y, x + w, y + h, color);
             return;
         }
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0);
-        g.pose().scale(1f / SS, 1f / SS, 1f);
-        int W = w * SS, H = h * SS, R = r * SS;
-        g.fill(0, R, W, H - R, color);
-        for (int i = 0; i < R; i++) {
-            double dy = R - i - 0.5;
-            double xo = R - Math.sqrt(R * R - dy * dy);
-            int xi = (int) Math.ceil(xo);
-            if (xi < W - xi) {
-                g.fill(xi, i, W - xi, i + 1, color);
-                g.fill(xi, H - 1 - i, W - xi, H - i, color);
-            }
-            float cov = (float) (xi - xo);
-            if (cov > 0.03f && xi > 0) {
-                int pc = withAlpha(color, cov);
-                g.fill(xi - 1, i, xi, i + 1, pc);
-                g.fill(W - xi, i, W - xi + 1, i + 1, pc);
-                g.fill(xi - 1, H - 1 - i, xi, H - i, pc);
-                g.fill(W - xi, H - 1 - i, W - xi + 1, H - i, pc);
-            }
-        }
-        g.pose().popPose();
+        nine(g, x, y, w, h, r, color, false);
     }
 
-    /** Anti-aliased 1px rounded outline following the same circular corners as roundRect. */
+    /** Anti-aliased 1px rounded outline. */
     public static void roundOutline(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w, h) / 2);
         if (r <= 0) {
@@ -116,35 +141,7 @@ public final class Gfx {
             g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
             return;
         }
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0);
-        g.pose().scale(1f / SS, 1f / SS, 1f);
-        int W = w * SS, H = h * SS, R = r * SS, T = SS, Rin = R - T;
-        g.fill(R, 0, W - R, T, color);
-        g.fill(R, H - T, W - R, H, color);
-        g.fill(0, R, T, H - R, color);
-        g.fill(W - T, R, W, H - R, color);
-        for (int i = 0; i < R; i++) {
-            double dy = R - i - 0.5;
-            double xo = R - Math.sqrt(R * R - dy * dy);
-            int a = (int) Math.ceil(xo);
-            int b = dy >= Rin ? R : (int) Math.ceil(R - Math.sqrt(Rin * Rin - dy * dy));
-            if (b > a) {
-                g.fill(a, i, b, i + 1, color);
-                g.fill(W - b, i, W - a, i + 1, color);
-                g.fill(a, H - 1 - i, b, H - i, color);
-                g.fill(W - b, H - 1 - i, W - a, H - i, color);
-            }
-            float cov = (float) (a - xo);
-            if (cov > 0.03f && a > 0) {
-                int pc = withAlpha(color, cov);
-                g.fill(a - 1, i, a, i + 1, pc);
-                g.fill(W - a, i, W - a + 1, i + 1, pc);
-                g.fill(a - 1, H - 1 - i, a, H - i, pc);
-                g.fill(W - a, H - 1 - i, W - a + 1, H - i, pc);
-            }
-        }
-        g.pose().popPose();
+        nine(g, x, y, w, h, r, color, true);
     }
 
     private static int cornerInset(int r, int row) {

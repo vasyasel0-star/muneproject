@@ -127,6 +127,20 @@ public class RpgTitleScreen extends Screen {
         }
     }
 
+    public static String badgeText() {
+        return "Minecraft " + SharedConstants.getCurrentVersion().getName() + "  |  Модов: " + ModList.get().size();
+    }
+
+    public static String clockText() {
+        try {
+            return LocalDateTime.now().format(CLOCK);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private final java.util.Map<String, int[]> deco = new java.util.HashMap<>();
+
     /** Library buttons: id, label. Hidden by default. */
     public static final String[][] OPTIONAL = {
             {"create", "Создать мир"}, {"screens", "Папка скриншотов"}, {"modsdir", "Папка модов"}, {"cfgdir", "Папка config"}
@@ -167,6 +181,14 @@ public class RpgTitleScreen extends Screen {
         l.add(new Slot("lang", "Lg", 2, rx, ry, s, s, "Язык"));
         rx -= 44 + gap;
         l.add(new Slot("theme", "Тема", 4, rx, ry, 44, s, "Настройки RPG Menu: цвета, фон, игрок"));
+        // movable decorations: logo, version badge, clock
+        Font f2 = Minecraft.getInstance().font;
+        float lg = ThemeConfig.logoScale / 10f;
+        l.add(new Slot("logo", "Логотип", 6, 40, 26, Math.max(20, Math.round(f2.width(ThemeConfig.title) * lg)), Math.max(8, Math.round(9 * lg)), null));
+        int bww = f2.width(badgeText()) + 16;
+        l.add(new Slot("badge", "Версия", 7, width - 16 - bww, 12, bww, 18, null));
+        int cww = Math.max(30, f2.width(clockText()));
+        l.add(new Slot("clock", "Часы", 8, width - 16 - cww, 36, cww, 9, null));
         // library: hidden until added in the layout editor
         y += stepBtn;
         for (String[] o : OPTIONAL) {
@@ -207,7 +229,12 @@ public class RpgTitleScreen extends Screen {
 
     @Override
     protected void init() {
+        deco.clear();
         for (Slot s : slots(width, height)) {
+            if (s.kind() >= 6) {
+                if (ButtonLayout.visible(s.id(), true)) deco.put(s.id(), new int[] {s.x(), s.y(), s.w(), s.h()});
+                continue;
+            }
             if (!ButtonLayout.visible(s.id(), !isOptional(s.id()))) continue;
             GlassButton b = new GlassButton(s.x(), s.y(), s.w(), s.h(), Component.literal(s.label()), action(s.id()));
             switch (s.kind()) {
@@ -243,17 +270,19 @@ public class RpgTitleScreen extends Screen {
         Backdrop.render(g, width, height, mx, my, true);
         if (ThemeConfig.showPlayer) renderPlayer(g, mx, my, Math.min(1f, dt * 6f));
         drawLogo(g);
-        if (ThemeConfig.showBadge) drawBadge(g);
+        drawBadge(g);
         if (ThemeConfig.showTips) drawTip(g);
         super.render(g, mx, my, pt);
     }
 
     private void drawLogo(GuiGraphics g) {
+        int[] lr = deco.get("logo");
+        if (lr == null) return;
         Font font = mc.font;
         PoseStack ps = g.pose();
         float sc = logoScale();
         ps.pushPose();
-        ps.translate(40, 26, 0);
+        ps.translate(lr[0], lr[1], 0);
         ps.scale(sc, sc, 1f);
         String t = ThemeConfig.title;
         if (ThemeConfig.titleShimmer && !t.isEmpty()) {
@@ -271,26 +300,23 @@ public class RpgTitleScreen extends Screen {
         }
         ps.popPose();
         if (!ThemeConfig.subtitle.isBlank()) {
-            g.drawString(font, ThemeConfig.subtitle, 42, (int) (26 + 9 * sc + 6), 0xFFCCCCCC, false);
+            g.drawString(font, ThemeConfig.subtitle, lr[0] + 2, (int) (lr[1] + 9 * sc + 6), 0xFFCCCCCC, false);
         }
     }
 
     private void drawBadge(GuiGraphics g) {
         Font font = mc.font;
-        String text = "Minecraft " + SharedConstants.getCurrentVersion().getName()
-                + "  |  Модов: " + ModList.get().size();
-        int w = font.width(text) + 16, h = 18, x = width - 16 - w, y = 12;
-        Gfx.roundRect(g, x, y, w, h, ThemeConfig.radius, 0x66000000);
-        Gfx.roundOutline(g, x, y, w, h, ThemeConfig.radius, 0x44FFFFFF);
-        g.drawString(font, text, x + 8, y + 5, 0xFFFFFFFF, false);
-        if (ThemeConfig.showClock) {
-            String clock;
-            try {
-                clock = LocalDateTime.now().format(CLOCK);
-            } catch (Exception e) {
-                clock = "";
-            }
-            g.drawString(font, clock, width - 16 - font.width(clock), y + h + 6, ThemeConfig.accentArgb(), true);
+        int[] br = deco.get("badge");
+        if (br != null && ThemeConfig.showBadge) {
+            String text = badgeText();
+            int w = font.width(text) + 16, h = 18;
+            Gfx.roundRect(g, br[0], br[1], w, h, ThemeConfig.radius, 0x66000000);
+            Gfx.roundOutline(g, br[0], br[1], w, h, ThemeConfig.radius, 0x44FFFFFF);
+            g.drawString(font, text, br[0] + 8, br[1] + 5, 0xFFFFFFFF, false);
+        }
+        int[] cr = deco.get("clock");
+        if (cr != null && ThemeConfig.showClock) {
+            g.drawString(font, clockText(), cr[0], cr[1], ThemeConfig.accentArgb(), true);
         }
     }
 

@@ -44,12 +44,7 @@ public class ButtonSkin {
 
             boolean hov = b.active && b.isHoveredOrFocused();
             int x = b.getX(), y = b.getY(), w = b.getWidth(), h = b.getHeight();
-            int r = Math.min(ThemeConfig.radius, h / 2);
-            int base = 0xFF000000 | (hov ? Gfx.brighten(ThemeConfig.panel, 22) : Gfx.brighten(ThemeConfig.panel, 6));
-            if (!b.active) base = 0xFF000000 | Gfx.scale(ThemeConfig.panel, 0.7f);
-            Gfx.roundRect(g, x, y, w, h, r, base);
-            int idle = (Math.max(90, ThemeConfig.borderAlpha) << 24) | ThemeConfig.border;
-            Gfx.roundOutline(g, x, y, w, h, r, hov ? ThemeConfig.accentArgb() : idle);
+            ButtonStyles.draw(g, x, y, w, h, hov ? 1f : 0f, b.active, false, 0);
             int color = !b.active ? 0xFF888888 : hov ? ThemeConfig.accentArgb() : 0xFFFFFFFF;
             g.drawCenteredString(font, b.getMessage(), x + w / 2, y + (h - 8) / 2, color);
         }

@@ -74,29 +74,6 @@ public final class ClientEvents {
         }
     }
 
-    /** Маленькая кнопка в главном меню, настройках и при создании мира. */
-    public static void onScreenInit(ScreenEvent.Init.Post e) {
-        Screen s = e.getScreen();
-        String name = s.getClass().getSimpleName();
-        int x;
-        int y;
-        if (s instanceof TitleScreen) {
-            x = s.width / 2 + 104;
-            y = s.height / 4 + 48;
-        } else if (name.equals("OptionsScreen") || name.equals("CreateWorldScreen")) {
-            x = s.width - 24;
-            y = 4;
-        } else {
-            return;
-        }
-        Button b = Button.builder(Component.literal("Σ"),
-                        btn -> Minecraft.getInstance().setScreen(new ChronicleScreen(s, ChronicleScreen.ALL, 0)))
-                .bounds(x, y, 20, 20)
-                .tooltip(Tooltip.create(Component.translatable("chronicle.button")))
-                .build();
-        e.addListener(b);
-    }
-
     public static void requestStats() {
         ClientPacketListener c = Minecraft.getInstance().getConnection();
         if (c != null) {

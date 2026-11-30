@@ -2,6 +2,7 @@ package com.example.rpgmenu;
 
 import com.example.rpgmenu.ui.Backdrop;
 import com.example.rpgmenu.ui.ButtonLayout;
+import com.example.rpgmenu.ui.ButtonStyles;
 import com.example.rpgmenu.ui.Gfx;
 import com.example.rpgmenu.ui.GlassButton;
 import com.example.rpgmenu.ui.ThemeConfig;
@@ -143,6 +144,9 @@ public class LayoutEditorScreen extends Screen {
                 ThemeConfig.save();
                 continue;
             }
+            if (d.id().equals("logo") && r != null && r[3] != d.h()) {
+                ThemeConfig.logoScale = Mth.clamp(Math.round(r[3] / 9f * 10f), 8, 60);
+            }
             ButtonLayout.setVisible(d.id(), isVis(d.id()), defVis(d.id()));
             if (r == null || (r[0] == d.x() && r[1] == d.y() && r[2] == d.w() && r[3] == d.h())) {
                 ButtonLayout.remove(d.id());
@@ -151,6 +155,7 @@ public class LayoutEditorScreen extends Screen {
             }
         }
         ButtonLayout.save();
+        ThemeConfig.save();
         mc.setScreen(parent);
     }
 
@@ -224,14 +229,36 @@ public class LayoutEditorScreen extends Screen {
         RpgTitleScreen.Slot s = slotById.get(id);
         boolean hov = inside(mx, my, r[0], r[1], r[2], r[3]);
         int rad = Math.min(ThemeConfig.radius, Math.min(r[2], r[3]) / 2);
-        int fill;
         int kind = s.kind();
-        if (kind == 3) fill = 0x88000000 | 0xE03030;
-        else if (kind == 1 || kind == 4) fill = 0x99000000 | Gfx.scale(ThemeConfig.accent, 0.7f);
-        else fill = (Mth.clamp(ThemeConfig.fillAlpha, 40, 255) << 24) | ThemeConfig.panel;
-        Gfx.roundRect(g, r[0], r[1], r[2], r[3], rad, fill);
-        Gfx.roundOutline(g, r[0], r[1], r[2], r[3], rad, selected ? 0xFFFFFFFF : hov ? acc : idle);
-        if (selected) Gfx.roundOutline(g, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, rad, acc);
+        if (kind >= 6) { // logo, version badge, clock
+            int outl = selected ? 0xFFFFFFFF : hov ? acc : idle;
+            if (kind == 6) {
+                g.pose().pushPose();
+                g.pose().translate(r[0], r[1], 0);
+                float sc = r[3] / 9f;
+                g.pose().scale(sc, sc, 1f);
+                g.drawString(font, ThemeConfig.title, 0, 0, acc, true);
+                g.pose().popPose();
+            } else if (kind == 7) {
+                Gfx.roundRect(g, r[0], r[1], r[2], r[3], ThemeConfig.radius, 0x66000000);
+                g.drawString(font, RpgTitleScreen.badgeText(), r[0] + 8, r[1] + 5, 0xFFFFFFFF, false);
+            } else {
+                g.drawString(font, RpgTitleScreen.clockText(), r[0], r[1], acc, true);
+            }
+            Gfx.roundOutline(g, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, 3, outl);
+            if (selected && kind == 6) {
+                g.fill(r[0] + r[2] - HANDLE, r[1] + r[3] - 2, r[0] + r[2] - 1, r[1] + r[3] - 1, acc);
+                g.fill(r[0] + r[2] - 2, r[1] + r[3] - HANDLE, r[0] + r[2] - 1, r[1] + r[3] - 1, acc);
+            }
+            return;
+        }
+        if (kind == 5) {
+            Gfx.roundRect(g, r[0], r[1], r[2], r[3], rad, 0x22FFFFFF);
+            Gfx.roundOutline(g, r[0], r[1], r[2], r[3], rad, selected ? 0xFFFFFFFF : hov ? acc : idle);
+        } else {
+            ButtonStyles.draw(g, r[0], r[1], r[2], r[3], hov ? 1f : 0f, true, kind == 1 || kind == 4, kind == 3 ? 0xE03030 : 0);
+            if (selected) Gfx.roundOutline(g, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, rad, 0xFFFFFFFF);
+        }
 
         if (kind == 5) { // player silhouette
             int cx = r[0] + r[2] / 2, hd = Math.max(6, r[2] / 2);
@@ -313,9 +340,11 @@ public class LayoutEditorScreen extends Screen {
         boolean snap = !hasAltDown();
         if (resizing) {
             int w = Mth.clamp((int) mx - r[0] + 3, 24, Math.min(420, width - r[0]));
-            boolean pl = dragId.equals("player");
-            int h = Mth.clamp((int) my - r[1] + 3, pl ? 40 : 14, Math.min(pl ? height : 80, height - r[1]));
-            if (pl) w = Math.max(10, h / 2);
+            boolean pl = dragId.equals("player"), lk = pl || dragId.equals("logo");
+            RpgTitleScreen.Slot ds = slotById.get(dragId);
+            int h = Mth.clamp((int) my - r[1] + 3, pl ? 40 : lk ? 8 : 14, Math.min(lk ? height : 80, height - r[1]));
+            if (lk) w = Math.max(10, Math.round(h * ds.w() / (float) ds.h()));
+            if (ds.kind() >= 7) { w = r[2]; h = r[3]; }
             if (snap) { // выравниваем размер по соседним кнопкам
                 for (Map.Entry<String, int[]> e : cur.entrySet()) {
                     if (e.getKey().equals(dragId)) continue;
@@ -408,11 +437,13 @@ public class LayoutEditorScreen extends Screen {
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (sel != null && cur.containsKey(sel) && inside(mx, my, cur.get(sel)[0], cur.get(sel)[1], cur.get(sel)[2], cur.get(sel)[3])) {
             int[] r = cur.get(sel); // колесо над выбранной кнопкой меняет ширину
-            if (sel.equals("player")) {
-                r[3] = Mth.clamp(r[3] + (sy > 0 ? 8 : -8), 40, height);
-                r[2] = Math.max(10, r[3] / 2);
+            if (sel.equals("player") || sel.equals("logo")) {
+                RpgTitleScreen.Slot ds = slotById.get(sel);
+                r[3] = Mth.clamp(r[3] + (sy > 0 ? 4 : -4), sel.equals("player") ? 40 : 8, height);
+                r[2] = Math.max(10, Math.round(r[3] * ds.w() / (float) ds.h()));
                 return true;
             }
+            if (slotById.get(sel).kind() >= 7) return true;
             r[2] = Mth.clamp(r[2] + (sy > 0 ? 4 : -4), 24, Math.min(420, width - r[0]));
             return true;
         }

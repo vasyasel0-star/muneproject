@@ -13,12 +13,11 @@ public class Chronicle {
 
     public Chronicle(IEventBus modBus, ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class,
-                (mc, parent) -> new ChronicleConfigScreen(parent));
+                (mc, parent) -> new com.example.rpgmenu.ThemeSettingsScreen(parent));
         modBus.addListener(ClientEvents::registerKeys);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onTick);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onLogin);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onLogout);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onScreenOpening);
-        NeoForge.EVENT_BUS.addListener(ClientEvents::onScreenInit);
     }
 }

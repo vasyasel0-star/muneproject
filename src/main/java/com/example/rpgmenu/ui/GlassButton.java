@@ -62,30 +62,7 @@ public class GlassButton extends AbstractWidget {
         int sl = slide < 0 ? ThemeConfig.slide : slide;
         int ox = getX() + Math.round(sl * e);
         int w = getWidth(), ht = getHeight();
-        int r = ThemeConfig.radius;
-
-        int acc = ThemeConfig.accent;
-        int baseA = Mth.clamp(ThemeConfig.fillAlpha, 0, 255);
-        int fill;
-        if (danger != 0) {
-            fill = Gfx.lerpColor(0x66000000 | danger, 0xAA000000 | danger, e);
-        } else if (accentFill) {
-            fill = Gfx.lerpColor(0x99000000 | Gfx.scale(acc, 0.7f), 0xCC000000 | acc, e);
-        } else {
-            fill = Gfx.lerpColor((baseA << 24) | ThemeConfig.panel,
-                    (Math.min(255, baseA + 50) << 24) | Gfx.brighten(ThemeConfig.panel, 16), e);
-        }
-        if (!active) fill = 0x44000000;
-
-        Gfx.roundRect(g, ox, getY(), w, ht, r, fill);
-        int idle = (Mth.clamp(ThemeConfig.borderAlpha, 0, 255) << 24) | ThemeConfig.border;
-        int target = danger != 0 ? (0xFF000000 | danger) : (0xFF000000 | acc);
-        Gfx.roundOutline(g, ox, getY(), w, ht, r, Gfx.lerpColor(idle, target, e));
-
-        if (ThemeConfig.liquid && active) {
-            // "liquid glass": specular top highlight, soft inner glow — follows the button's rounded shape
-            Gfx.liquidGloss(g, ox, getY(), w, ht, r, e);
-        }
+        ButtonStyles.draw(g, ox, getY(), w, ht, e, active, accentFill, danger);
 
         Font font = Minecraft.getInstance().font;
         int textColor = !active ? 0xFF888888 : (accentFill && e > 0.5f ? 0xFF1A1A1A : 0xFFFFFFFF);
