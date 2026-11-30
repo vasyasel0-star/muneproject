@@ -13,7 +13,7 @@ public final class ThemeConfig {
     // colors (RGB)
     public static int accent, border, fireflyColor, panel;
     // numbers
-    public static int fillAlpha, borderAlpha, dim, parallax, fireflyCount, slide, playerScale, radius, logoScale;
+    public static int fillAlpha, borderAlpha, dim, parallax, fireflyCount, slide, playerScale, radius, logoScale, buttonScale;
     public static int bgMode, particleMode, slideshowSec;
     // flags
     public static boolean fireflies, vignette, showPlayer, hoverSound, showClock, showTips, titleShimmer, showBadge;
@@ -36,7 +36,7 @@ public final class ThemeConfig {
     public static void resetDefaults() {
         accent = 0xFFC857; border = 0xFFFFFF; fireflyColor = 0xFFE680; panel = 0x101018;
         fillAlpha = 100; borderAlpha = 90; dim = 40; parallax = 12; fireflyCount = 40; slide = 8;
-        playerScale = 70; radius = 6; logoScale = 24;
+        playerScale = 70; radius = 6; logoScale = 24; buttonScale = 100;
         bgMode = 0; particleMode = 0; slideshowSec = 12;
         fireflies = true; vignette = true; showPlayer = true; hoverSound = true; showClock = true;
         showTips = true; titleShimmer = true; showBadge = true;
@@ -107,6 +107,7 @@ public final class ThemeConfig {
         playerScale = clamp(ci(p, s, "playerScale", playerScale), 50, 150);
         radius = clamp(ci(p, s, "radius", radius), 0, 12);
         logoScale = clamp(ci(p, s, "logoScale", logoScale), 12, 32);
+        buttonScale = clamp(ci(p, s, "buttonScale", buttonScale), 80, 120);
         bgMode = clamp(ci(p, s, "bgMode", bgMode), 0, BG_MODES.length - 1);
         particleMode = clamp(ci(p, s, "particleMode", particleMode), 0, PARTICLE_MODES.length - 1);
         slideshowSec = clamp(ci(p, s, "slideshowSec", slideshowSec), 3, 120);

@@ -1,6 +1,7 @@
 package com.example.rpgmenu;
 
 import com.example.rpgmenu.ui.Backdrop;
+import com.example.rpgmenu.ui.Gfx;
 import com.example.rpgmenu.ui.GlassButton;
 import com.example.rpgmenu.ui.OptionList;
 import com.example.rpgmenu.ui.ThemeConfig;
@@ -8,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.util.Mth;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
@@ -54,34 +56,59 @@ public class WorldExtrasScreen extends Screen {
         this.st = parent.getUiState();
     }
 
-    // ---------- layout ----------
+    // ---------- layout (Bedrock-style: card + tabs on the left, settings panel on the right) ----------
+
+    private static final int SIDE_W = 150, TOP = 38, MARGIN = 14;
+    private int x0, panelX, panelW, panelY, panelH;
 
     @Override
     protected void init() {
-        listW = Math.min(width - 40, 520);
-        listX = (width - listW) / 2;
+        int total = Math.min(width - 24, 660);
+        x0 = (width - total) / 2;
+        panelX = x0 + SIDE_W + 10;
+        panelW = total - SIDE_W - 10;
+        panelY = TOP;
+        panelH = Math.max(80, height - TOP - MARGIN);
 
-        int tw = (listW - (TABS.length - 1) * 4) / TABS.length;
+        // back arrow
+        addRenderableWidget(new GlassButton(x0, 10, 74, 20, Component.literal("‹ Назад"), this::onClose)
+                .slide(0).centered().tip(Component.literal("Выйти из создания мира")));
+
+        // vertical tabs under the world card
+        int ty = TOP + 74;
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
-            GlassButton b = new GlassButton(listX + i * (tw + 4), 28, tw, 20, Component.literal(TABS[i]), () -> {
+            GlassButton b = new GlassButton(x0, ty + i * 26, SIDE_W, 22, Component.literal(TABS[i]), () -> {
                 page = idx;
                 rebuildWidgets();
-            }).slide(0).centered();
+            }).slide(0);
             if (i == page) b.accent();
             addRenderableWidget(b);
         }
 
-        listY = 56;
+        // bottom of the sidebar: standard menu + the big Create button
+        int createY = height - MARGIN - 32;
+        addRenderableWidget(new GlassButton(x0, createY - 28, SIDE_W, 22, Component.literal("Стандартное меню"),
+                () -> mc.setScreen(parent)).slide(0).centered()
+                .tip(Component.literal("Вернуться к обычному окну создания мира Minecraft")));
+        addRenderableWidget(new GlassButton(x0, createY, SIDE_W, 32, Component.literal("Создать мир"),
+                this::create).slide(0).centered().accent());
+
+        // settings panel
+        int pad = 10;
+        int cx = panelX + pad, cw = panelW - pad * 2;
+        listX = cx;
+        listW = cw;
+        listY = panelY + pad;
         nameBox = null;
         seedBox = null;
         if (page == 0) {
-            nameBox = new EditBox(mc.font, listX + 110, listY, listW - 110, 18, Component.literal("Название мира"));
+            nameBox = new EditBox(mc.font, cx + 100, listY, cw - 100, 18, Component.literal("Название мира"));
             nameBox.setMaxLength(128);
             nameBox.setValue(st.getName());
             nameBox.setResponder(st::setName);
             addRenderableWidget(nameBox);
-            seedBox = new EditBox(mc.font, listX + 110, listY + 22, listW - 110, 18, Component.literal("Сид"));
+            seedBox = new EditBox(mc.font, cx + 100, listY + 22, cw - 100, 18, Component.literal("Сид"));
             seedBox.setMaxLength(64);
             seedBox.setHint(Component.literal("пусто = случайный"));
             seedBox.setValue(st.getSeed());
@@ -89,7 +116,7 @@ public class WorldExtrasScreen extends Screen {
             addRenderableWidget(seedBox);
             listY += 46;
         }
-        listH = Math.max(40, height - listY - 64);
+        listH = Math.max(40, panelY + panelH - listY - 20);
         list.setBounds(listX, listY, listW, listH);
         list.clear();
         switch (page) {
@@ -97,15 +124,6 @@ public class WorldExtrasScreen extends Screen {
             case 1 -> buildRules();
             default -> buildPresets();
         }
-
-        int by = height - 34, bw = (listW - 16) / 3;
-        addRenderableWidget(new GlassButton(listX, by, bw, 24, Component.literal("Отмена"),
-                this::onClose).slide(0).centered().danger(0xE03030));
-        addRenderableWidget(new GlassButton(listX + bw + 8, by, bw, 24, Component.literal("Стандартное меню"),
-                () -> mc.setScreen(parent)).slide(0).centered()
-                .tip(Component.literal("Вернуться к обычному окну создания мира Minecraft")));
-        addRenderableWidget(new GlassButton(listX + 2 * (bw + 8), by, bw, 24, Component.literal("Создать мир"),
-                this::create).slide(0).centered().accent());
     }
 
     // ---------- pages ----------
@@ -331,19 +349,50 @@ public class WorldExtrasScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
     }
 
+    private String modeName() {
+        int i = modeIdx();
+        return i < 0 ? "Отладка" : MODE_NAMES[i];
+    }
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         Backdrop.render(g, width, height, mx, my, false);
         Font font = mc.font;
-        g.drawString(font, "Создание мира", listX, 12, ThemeConfig.accentArgb(), true);
+        int r = Math.min(ThemeConfig.radius, 8);
+        int line = (Mth.clamp(ThemeConfig.borderAlpha, 0, 255) << 24) | ThemeConfig.border;
+
+        g.drawString(font, "Создать новый мир", x0 + 74 + 12, 16, ThemeConfig.accentArgb(), true);
+
+        // world card (like the preview tile in Bedrock)
+        int cy = TOP;
+        Gfx.roundRect(g, x0, cy, SIDE_W, 66, r, (0xB0 << 24) | ThemeConfig.panel);
+        Gfx.roundOutline(g, x0, cy, SIDE_W, 66, r, line);
+        int ix = x0 + 8, iy = cy + 9, is = 48;
+        g.fillGradient(ix, iy, ix + is, iy + is / 2, 0xFF6FA8E8, 0xFFBFDDF5);
+        g.fill(ix, iy + is / 2, ix + is, iy + is / 2 + 10, 0xFF5FA23A);
+        g.fill(ix, iy + is / 2 + 10, ix + is, iy + is, 0xFF7A5230);
+        g.fill(ix + 30, iy + 6, ix + 40, iy + 12, 0xFFFFFFFF);
+        Gfx.roundOutline(g, ix - 1, iy - 1, is + 2, is + 2, Math.min(r, 3), 0xAAFFFFFF);
+        String nm = st.getName() == null || st.getName().isBlank() ? "Новый мир" : st.getName();
+        int tx = ix + is + 8, tw = SIDE_W - (tx - x0) - 6;
+        g.drawString(font, font.plainSubstrByWidth(nm, tw), tx, cy + 12, 0xFFFFFFFF, false);
+        g.drawString(font, font.plainSubstrByWidth(modeName(), tw), tx, cy + 26, ThemeConfig.accentArgb(), false);
+        g.drawString(font, font.plainSubstrByWidth(DIFF_NAMES[Math.max(0, Math.min(3, st.getDifficulty().getId()))], tw),
+                tx, cy + 38, 0xFFCCCCCC, false);
+
+        // settings panel
+        Gfx.roundRect(g, panelX, panelY, panelW, panelH, r, (0xB0 << 24) | ThemeConfig.panel);
+        Gfx.roundOutline(g, panelX, panelY, panelW, panelH, r, line);
         if (page == 0) {
-            g.drawString(font, "Название мира", listX + 4, 61, 0xFFDDDDDD, false);
-            g.drawString(font, "Сид", listX + 4, 83, 0xFFDDDDDD, false);
+            g.drawString(font, "Название мира", listX + 2, panelY + 10 + 5, 0xFFDDDDDD, false);
+            g.drawString(font, "Сид", listX + 2, panelY + 10 + 27, 0xFFDDDDDD, false);
         }
+        g.enableScissor(panelX, panelY, panelX + panelW, panelY + panelH);
         list.render(g, mx, my);
+        g.disableScissor();
         String hint = list.hoveredHint();
         if (!hint.isEmpty()) {
-            g.drawCenteredString(font, font.plainSubstrByWidth(hint, listW), width / 2, height - 52, 0xFFBBBBBB);
+            g.drawString(font, font.plainSubstrByWidth(hint, panelW - 20), panelX + 10, panelY + panelH - 14, 0xFFBBBBBB, false);
         }
         super.render(g, mx, my, pt);
     }

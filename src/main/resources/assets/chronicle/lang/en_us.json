@@ -203,5 +203,6 @@
   "chronicle.srch.killed": "killed",
   "chronicle.srch.killed_by": "killed you",
   "chronicle.set.round": "Rounded corners",
-  "chronicle.cfg.theme_note": "Theme is shared with RPG Menu (Mods > RPG Menu > Config)"
+  "chronicle.cfg.theme_note": "Theme is shared with RPG Menu (Mods > RPG Menu > Config)",
+  "chronicle.set.ui_scale": "Window size"
 }

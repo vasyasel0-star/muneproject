@@ -110,7 +110,8 @@ public class ThemeSettingsScreen extends Screen {
                         .hint("Верхняя полоса — оттенок, нижняя — тёмный → цвет → белый"));
                 list.add(OptionList.color("Обводка кнопок", () -> ThemeConfig.border, v -> ThemeConfig.border = v));
                 list.add(OptionList.color("Фон кнопок и панелей", () -> ThemeConfig.panel, v -> ThemeConfig.panel = v));
-                list.add(OptionList.color("Цвет частиц", () -> ThemeConfig.fireflyColor, v -> ThemeConfig.fireflyColor = v));
+                list.add(OptionList.color("Цвет частиц", () -> ThemeConfig.fireflyColor, v -> ThemeConfig.fireflyColor = v)
+                        .hint("Для светлячков и искр. Снег всегда белый, звёзды — естественных оттенков"));
             }
             case 1 -> {
                 list.add(OptionList.header("Кнопки"));
@@ -118,6 +119,8 @@ public class ThemeSettingsScreen extends Screen {
                         .hint("Кнопки Minecraft вне нашего меню тоже получают цвета выбранной темы"));
                 list.add(OptionList.toggle("Создание мира: наше меню первым", () -> ThemeConfig.createWorldFirst, v -> ThemeConfig.createWorldFirst = v)
                         .hint("Выключи, чтобы сразу открывалось стандартное окно создания мира"));
+                list.add(OptionList.slider("Размер кнопок меню", 80, 120, () -> ThemeConfig.buttonScale, v -> ThemeConfig.buttonScale = v, " %")
+                        .hint("80 — мелкие кнопки, 100 — обычные, 120 — увеличенные (применится при открытии меню)"));
                 list.add(OptionList.slider("Сдвиг при наведении", 0, 24, () -> ThemeConfig.slide, v -> ThemeConfig.slide = v, " px"));
                 list.add(OptionList.slider("Прозрачность заливки", 0, 255, () -> ThemeConfig.fillAlpha, v -> ThemeConfig.fillAlpha = v, ""));
                 list.add(OptionList.slider("Прозрачность обводки", 0, 255, () -> ThemeConfig.borderAlpha, v -> ThemeConfig.borderAlpha = v, ""));

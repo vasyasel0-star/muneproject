@@ -20,6 +20,7 @@ public class GlassButton extends AbstractWidget {
     private boolean accentFill = false;
     private int danger = 0;
     private String subtitle;
+    private float textScale = 1f;
     private float hover;
     private boolean wasHovered;
     private long last = Util.getMillis();
@@ -29,6 +30,8 @@ public class GlassButton extends AbstractWidget {
         this.action = action;
     }
 
+    /** Text follows the "button size" setting (80..120 %). */
+    public GlassButton scaled() { this.textScale = Mth.clamp(ThemeConfig.buttonScale / 100f, 0.8f, 1.2f); return this; }
     public GlassButton slide(int px) { this.slide = px; return this; }
     public GlassButton centered() { this.centered = true; return this; }
     public GlassButton accent() { this.accentFill = true; return this; }
@@ -89,14 +92,26 @@ public class GlassButton extends AbstractWidget {
 
         Font font = Minecraft.getInstance().font;
         int textColor = !active ? 0xFF888888 : (accentFill && e > 0.5f ? 0xFF1A1A1A : 0xFFFFFFFF);
+        float ts = textScale;
+        g.pose().pushPose();
         if (centered) {
-            g.drawCenteredString(font, getMessage(), ox + w / 2, getY() + (ht - 8) / 2, textColor);
+            float tw = font.width(getMessage()) * ts;
+            g.pose().translate(ox + (w - tw) / 2f, getY() + (ht - 8 * ts) / 2f, 0);
+            g.pose().scale(ts, ts, 1f);
+            g.drawString(font, getMessage(), 0, 0, textColor, false);
         } else if (subtitle != null) {
-            g.drawString(font, getMessage(), ox + 14, getY() + 8, textColor, false);
-            g.drawString(font, subtitle, ox + 14, getY() + 8 + 12, accentFill && e > 0.5f ? 0xFF333333 : 0xFFCCCCCC, false);
+            float lh = 12 * ts;
+            float top = getY() + (ht - (8 * ts + lh)) / 2f;
+            g.pose().translate(ox + 14 * ts, top, 0);
+            g.pose().scale(ts, ts, 1f);
+            g.drawString(font, getMessage(), 0, 0, textColor, false);
+            g.drawString(font, subtitle, 0, 12, accentFill && e > 0.5f ? 0xFF333333 : 0xFFCCCCCC, false);
         } else {
-            g.drawString(font, getMessage(), ox + 14, getY() + (ht - 8) / 2, textColor, false);
+            g.pose().translate(ox + 14 * ts, getY() + (ht - 8 * ts) / 2f, 0);
+            g.pose().scale(ts, ts, 1f);
+            g.drawString(font, getMessage(), 0, 0, textColor, false);
         }
+        g.pose().popPose();
     }
 
     @Override

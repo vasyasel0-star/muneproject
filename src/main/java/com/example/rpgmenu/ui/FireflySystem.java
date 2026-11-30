@@ -11,6 +11,8 @@ import java.util.Random;
 public class FireflySystem {
     private final int count, mode;
     private final float[] x, y, vx, vy, phase, size;
+    private final int[] tint;
+    private static final int[] STAR_TINTS = {0xFFFFFF, 0xCFE0FF, 0xFFF1CC, 0xFFD9B0, 0xBFD4FF};
     private final Random rnd = new Random();
     private float time;
 
@@ -19,6 +21,7 @@ public class FireflySystem {
         this.mode = mode;
         x = new float[count]; y = new float[count]; vx = new float[count];
         vy = new float[count]; phase = new float[count]; size = new float[count];
+        tint = new int[count];
         for (int i = 0; i < count; i++) {
             x[i] = rnd.nextFloat() * w;
             y[i] = rnd.nextFloat() * h;
@@ -37,20 +40,22 @@ public class FireflySystem {
     private void reset(int i) {
         phase[i] = rnd.nextFloat() * 6.283f;
         switch (mode) {
-            case 1 -> { // snow: falls down
+            case 1 -> { // snow: white flakes, bigger ones fall faster (depth)
+                size[i] = 1f + rnd.nextInt(3);
                 vx[i] = (rnd.nextFloat() - 0.5f) * 8f;
-                vy[i] = 10f + rnd.nextFloat() * 18f;
-                size[i] = 1f + rnd.nextInt(2);
+                vy[i] = 8f + size[i] * 7f + rnd.nextFloat() * 10f;
             }
             case 2 -> { // embers: rise fast
                 vx[i] = (rnd.nextFloat() - 0.3f) * 14f;
                 vy[i] = -14f - rnd.nextFloat() * 24f;
                 size[i] = 1f + rnd.nextInt(2);
             }
-            case 3 -> { // stars: stand still and twinkle
+            case 3 -> { // stars: stand still and twinkle, real star colors
                 vx[i] = 0;
                 vy[i] = 0;
-                size[i] = 1f;
+                int r = rnd.nextInt(100);
+                size[i] = r < 6 ? 3f : (r < 25 ? 2f : 1f); // few bright stars, many faint ones
+                tint[i] = STAR_TINTS[rnd.nextInt(STAR_TINTS.length)];
             }
             default -> { // fireflies
                 vx[i] = (rnd.nextFloat() - 0.5f) * 12f;
@@ -75,10 +80,39 @@ public class FireflySystem {
 
             float speed = mode == 3 ? 1.4f : (mode == 2 ? 5f : 2f);
             float a = 0.5f + 0.5f * (float) Math.sin(time * speed + phase[i]);
-            if (mode == 1) a = 0.55f + 0.25f * a;
             int px = (int) x[i], py = (int) y[i], s = (int) size[i];
-            if (mode != 3) g.fill(px - 2, py - 2, px + s + 2, py + s + 2, ((int) (a * 40) << 24) | rgb);
-            g.fill(px, py, px + s, py + s, ((int) (a * 200) << 24) | rgb);
+            if (mode == 1) {
+                // snow: pure white, no glow; big flakes get a tiny cross shape
+                int al = (int) ((0.60f + 0.30f * a) * 255) << 24;
+                if (s >= 3) {
+                    g.fill(px, py + 1, px + 3, py + 2, al | 0xFFFFFF);
+                    g.fill(px + 1, py, px + 2, py + 3, al | 0xFFFFFF);
+                    g.fill(px + 1, py + 1, px + 2, py + 2, 0xFFFFFFFF);
+                } else {
+                    g.fill(px, py, px + s, py + s, al | 0xFFFFFF);
+                }
+            } else if (mode == 3) {
+                // stars: tiny white-ish dots, bright ones get a 4-ray sparkle
+                float tw = 0.35f + 0.65f * a;
+                int c = tint[i];
+                int core = ((int) (tw * 255) << 24) | c;
+                if (s >= 3) {
+                    int ray = ((int) (tw * 150) << 24) | c;
+                    g.fill(px - 3, py, px + 4, py + 1, ray);
+                    g.fill(px, py - 3, px + 1, py + 4, ray);
+                    g.fill(px - 1, py - 1, px + 2, py + 2, core);
+                } else if (s == 2) {
+                    int ray = ((int) (tw * 110) << 24) | c;
+                    g.fill(px - 1, py, px + 2, py + 1, ray);
+                    g.fill(px, py - 1, px + 1, py + 2, ray);
+                    g.fill(px, py, px + 1, py + 1, core);
+                } else {
+                    g.fill(px, py, px + 1, py + 1, core);
+                }
+            } else {
+                g.fill(px - 2, py - 2, px + s + 2, py + s + 2, ((int) (a * 40) << 24) | rgb);
+                g.fill(px, py, px + s, py + s, ((int) (a * 200) << 24) | rgb);
+            }
         }
     }
 }

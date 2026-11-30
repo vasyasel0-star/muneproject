@@ -42,14 +42,23 @@ public class CreateWorldHook {
         }
         CREATE.put(s, create);
 
-        // vanilla footer buttons occupy ~310px in the center; use the free space on the left
+        // vanilla footer buttons occupy ~310px in the center: use the free space at the bottom left,
+        // on narrow windows put the button in the top left corner instead
         int avail = (s.width - 310) / 2 - 14;
-        int bw = Math.max(24, Math.min(130, avail));
-        String label = bw >= 100 ? "Наше меню" : "Наше";
-        e.addListener(new GlassButton(8, s.height - 26, bw, 20, Component.literal(label),
+        int bx, by, bw;
+        if (avail >= 110) {
+            bw = Math.min(150, avail);
+            bx = 8;
+            by = s.height - 28;
+        } else {
+            bw = 130;
+            bx = 6;
+            by = 6;
+        }
+        e.addListener(new GlassButton(bx, by, bw, 22, Component.literal("Новое меню мира"),
                 () -> Minecraft.getInstance().setScreen(new WorldExtrasScreen(s, true)))
                 .slide(0).centered().accent()
-                .tip(Component.literal("Понятное меню создания мира: режим, сложность, правила, пресеты, сид")));
+                .tip(Component.literal("Меню создания мира в стиле Bedrock: режим, сложность, правила, пресеты, сид")));
 
         if (ThemeConfig.createWorldFirst && HANDLED.add(s)) {
             Minecraft mc = Minecraft.getInstance();

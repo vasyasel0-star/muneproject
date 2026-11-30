@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import com.example.rpgmenu.ui.Backdrop;
+import com.example.rpgmenu.ui.ThemeConfig;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -100,8 +102,18 @@ public class ChronicleScreen extends Screen {
         this.advMode = scope == ADV;
     }
 
+    private float us = 1f;
+    private int realW;
+    private int realH;
+
     @Override
     protected void init() {
+        // размер окна из настроек: экран «думает», что он на меньшем/большем GUI, а рисуем со scale
+        us = Theme.scale();
+        realW = minecraft.getWindow().getGuiScaledWidth();
+        realH = minecraft.getWindow().getGuiScaledHeight();
+        width = Math.max(120, Math.round(realW / us));
+        height = Math.max(90, Math.round(realH / us));
         if (minecraft != null && minecraft.player == null) {
             advMode = false;
             if (scope == WORLD || scope == ADV) {
@@ -293,19 +305,26 @@ public class ChronicleScreen extends Screen {
         panX = Mth.clamp(panX, 0.0, (double) maxPanX);
     }
 
-    /** Прямоугольник со срезанными (скруглёнными) углами по флагам. */
+    /** Скруглённый прямоугольник: радиус берётся из общей настройки темы, углы включаются флагами. */
     private static void rr(GuiGraphics g, int x1, int y1, int x2, int y2, int c,
                            boolean tl, boolean tr, boolean bl, boolean br) {
-        if (y2 - y1 < 8) {
+        int r = Math.min(Theme.radius(), Math.min(x2 - x1, y2 - y1) / 2);
+        if (r <= 0) {
             g.fill(x1, y1, x2, y2, c);
             return;
         }
-        g.fill(x1, y1 + 3, x2, y2 - 3, c);
-        for (int i = 0; i < 3; i++) {
-            int in = 3 - i;
+        g.fill(x1, y1 + r, x2, y2 - r, c);
+        for (int i = 0; i < r; i++) {
+            double dy = r - i - 0.5;
+            int in = (int) Math.round(r - Math.sqrt(r * r - dy * dy));
             g.fill(x1 + (tl ? in : 0), y1 + i, x2 - (tr ? in : 0), y1 + i + 1, c);
             g.fill(x1 + (bl ? in : 0), y2 - i - 1, x2 - (br ? in : 0), y2 - i, c);
         }
+    }
+
+    /** Скруглённая плашка со всеми углами. */
+    private static void box(GuiGraphics g, int x1, int y1, int x2, int y2, int c) {
+        rr(g, x1, y1, x2, y2, c, true, true, true, true);
     }
 
     private int onAccent() {
@@ -370,11 +389,23 @@ public class ChronicleScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float partial) {
-        if (Theme.dim()) g.fillGradient(0, 0, width, height, 0xC0101010, 0xD0000000);
+        // фон рисуется в render() в реальных координатах, до масштабирования
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
+        if (minecraft.level == null && ThemeConfig.backdropEverywhere) {
+            Backdrop.render(g, realW, realH, mx, my, false);
+        } else if (Theme.dim()) {
+            g.fillGradient(0, 0, realW, realH, 0xC0101010, 0xD0000000);
+        }
+        g.pose().pushPose();
+        g.pose().scale(us, us, 1f);
+        renderScaled(g, Math.round(mx / us), Math.round(my / us), partial);
+        g.pose().popPose();
+    }
+
+    private void renderScaled(GuiGraphics g, int mx, int my, float partial) {
         super.render(g, mx, my, partial);
 
         boolean rd = Theme.round();
@@ -439,7 +470,7 @@ public class ChronicleScreen extends Screen {
 
         if (scope != SET) {
             boolean lh = inside(mx, my, closeX(), py + 29, TAB_H, 12);
-            g.fill(closeX(), py + 29, closeX() + TAB_H, py + 41,
+            box(g, closeX(), py + 29, closeX() + TAB_H, py + 41,
                     searchOpen ? Theme.accent() : lh ? 0xFF2C3139 : 0xFF22262C);
             drawLoupe(g, closeX() + 3, py + 30, searchOpen ? onAccent() : 0xFFD5D8DC);
         }
@@ -447,7 +478,7 @@ public class ChronicleScreen extends Screen {
 
         // крестик закрытия
         boolean xHover = inside(mx, my, closeX(), py + 8, TAB_H, TAB_H);
-        g.fill(closeX(), py + 8, closeX() + TAB_H, py + 8 + TAB_H, xHover ? 0xFFB23A3A : 0xFF22262C);
+        box(g, closeX(), py + 8, closeX() + TAB_H, py + 8 + TAB_H, xHover ? 0xFFB23A3A : 0xFF22262C);
         g.drawString(font, "X", closeX() + (TAB_H - font.width("X")) / 2 + 1, py + 12, WHITE, false);
 
         for (int i = 0; i < tabLabels.length; i++) {
@@ -457,11 +488,11 @@ public class ChronicleScreen extends Screen {
             int x = tabX[i];
             int y = py + 12;
             if (link) { // кнопка перехода в другое окно: контур вместо заливки
-                g.fill(x, y, x + tabW[i], y + TAB_H, Theme.accent());
-                g.fill(x + 1, y + 1, x + tabW[i] - 1, y + TAB_H - 1, hover ? 0xFF2C3139 : 0xFF14161A);
+                box(g, x, y, x + tabW[i], y + TAB_H, Theme.accent());
+                box(g, x + 1, y + 1, x + tabW[i] - 1, y + TAB_H - 1, hover ? 0xFF2C3139 : 0xFF14161A);
                 g.drawString(font, tabLabels[i], x + 7, y + 4, Theme.accent(), false);
             } else {
-                g.fill(x, y, x + tabW[i], y + TAB_H, on ? Theme.accent() : hover ? 0xFF2C3139 : 0xFF22262C);
+                box(g, x, y, x + tabW[i], y + TAB_H, on ? Theme.accent() : hover ? 0xFF2C3139 : 0xFF22262C);
                 g.drawString(font, tabLabels[i], x + 7, y + 4, on ? onAccent() : 0xFFD5D8DC, false);
             }
         }
@@ -479,10 +510,10 @@ public class ChronicleScreen extends Screen {
             boolean on = i == sel;
             boolean hover = inside(mx, my, x, y, w, 20);
             if (on) {
-                g.fill(x, y, x + w, y + 20, Theme.accentFill());
-                g.fill(x, y, x + 2, y + 20, Theme.accent());
+                box(g, x, y, x + w, y + 20, Theme.accentFill());
+                rr(g, x, y, x + 3, y + 20, Theme.accent(), true, false, true, false);
             } else if (hover) {
-                g.fill(x, y, x + w, y + 20, 0x20FFFFFF);
+                box(g, x, y, x + w, y + 20, 0x20FFFFFF);
             }
             PageBuilder.Page p = pages.get(i);
             int tx = x + 9;
@@ -519,12 +550,13 @@ public class ChronicleScreen extends Screen {
             int w = font.width(CHIPS[i]) + 14;
             boolean on = i == advFilter;
             boolean hover = inside(mx, my, chipX(i), cy(), w, CHIP_H);
-            g.fill(chipX(i), cy(), chipX(i) + w, cy() + CHIP_H,
+            box(g, chipX(i), cy(), chipX(i) + w, cy() + CHIP_H,
                     on ? Theme.accent() : hover ? 0xFF2C3139 : 0xFF22262C);
             g.drawString(font, CHIPS[i], chipX(i) + 7, cy() + 4, on ? onAccent() : 0xFFD5D8DC, false);
         }
         boolean hover = inside(mx, my, styleX(), cy(), styleW(), CHIP_H);
-        g.fill(styleX(), cy(), styleX() + styleW(), cy() + CHIP_H, hover ? 0xFF3A414B : 0xFF2C3139);
+        box(g, styleX(), cy(), styleX() + styleW(), cy() + CHIP_H, Theme.accent());
+        box(g, styleX() + 1, cy() + 1, styleX() + styleW() - 1, cy() + CHIP_H - 1, hover ? 0xFF3A414B : 0xFF2C3139);
         g.drawString(font, styleLabel(), styleX() + 7, cy() + 4, WHITE, false);
     }
 
@@ -597,13 +629,13 @@ public class ChronicleScreen extends Screen {
     private void drawCard(GuiGraphics g, Row.Card c, int x, int y, int w, int h, boolean hover) {
         int stripe = c.done() ? GREEN_FULL : Theme.accent();
         int bodyH = h - 4;
-        g.fill(x, y, x + w, y + bodyH, hover ? 0x33FFFFFF : 0x1EFFFFFF);
-        g.fill(x, y, x + 3, y + bodyH, stripe);
+        box(g, x, y, x + w, y + bodyH, hover ? 0x33FFFFFF : 0x1EFFFFFF);
+        rr(g, x, y, x + 3, y + bodyH, stripe, true, false, true, false);
 
         int bx = x + 9;
         int by = y + 6;
-        g.fill(bx, by, bx + 26, by + 26, c.done() ? 0xFF2E5A3E : 0xFF3A3F47);
-        g.fill(bx + 1, by + 1, bx + 25, by + 25, 0xFF14161A);
+        box(g, bx, by, bx + 26, by + 26, c.done() ? 0xFF2E5A3E : 0xFF3A3F47);
+        box(g, bx + 1, by + 1, bx + 25, by + 25, 0xFF14161A);
         g.renderItem(c.icon(), bx + 5, by + 5);
 
         int tx = x + 42;
@@ -813,6 +845,25 @@ public class ChronicleScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
+        return released(mx / us, my / us, button);
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        return clicked(mx / us, my / us, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        return dragged(mx / us, my / us, button, dx / us, dy / us);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        return scrolled(mx / us, my / us, scrollX, scrollY);
+    }
+
+    private boolean released(double mx, double my, int button) {
         draggingBar = false;
         return super.mouseReleased(mx, my, button);
     }
@@ -835,8 +886,7 @@ public class ChronicleScreen extends Screen {
         switchScope(tabScopes[i]);
     }
 
-    @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    private boolean clicked(double mx, double my, int button) {
         if (button == 0) {
             if (inside(mx, my, closeX(), py + 12, TAB_H, TAB_H)) {
                 onClose();
@@ -878,7 +928,7 @@ public class ChronicleScreen extends Screen {
                     }
                 }
                 if (inside(mx, my, styleX(), cy(), styleW(), CHIP_H)) {
-                    Theme.cycle(6, 1);
+                    Theme.cycle(2, 1);
                     resetView();
                     rebuild();
                     return true;
@@ -923,8 +973,7 @@ public class ChronicleScreen extends Screen {
         return super.mouseClicked(mx, my, button);
     }
 
-    @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    private boolean dragged(double mx, double my, int button, double dx, double dy) {
         if (button == 0 && draggingBar) {
             dragBarTo(my);
             return true;
@@ -937,8 +986,7 @@ public class ChronicleScreen extends Screen {
         return super.mouseDragged(mx, my, button, dx, dy);
     }
 
-    @Override
-    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+    private boolean scrolled(double mx, double my, double scrollX, double scrollY) {
         double d = scrollY != 0 ? scrollY : scrollX;
         if (customView() && hasShiftDown()) {
             panX = Mth.clamp(panX - d * 28, 0.0, (double) maxPanX);

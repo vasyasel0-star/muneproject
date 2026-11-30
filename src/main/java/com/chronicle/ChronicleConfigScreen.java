@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 
 /** Окно настроек мода в списке модов (Mods → Chronicle → Config). */
 public class ChronicleConfigScreen extends Screen {
-    private static final int COUNT = 3;
+    private static final int COUNT = 4;
     private final Screen parent;
 
     public ChronicleConfigScreen(Screen parent) {
@@ -30,9 +30,13 @@ public class ChronicleConfigScreen extends Screen {
                 key = "set.repl_stats";
                 value = onOff(c.replaceStats);
             }
-            default -> {
+            case 2 -> {
                 key = "set.adv_style";
                 value = I18n.get("chronicle.style." + Theme.STYLE_KEYS[c.advStyle]);
+            }
+            default -> {
+                key = "set.ui_scale";
+                value = c.uiScale + "%";
             }
         }
         return Component.translatable("chronicle." + key).append(": " + value);

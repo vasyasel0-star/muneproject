@@ -2,7 +2,10 @@ package com.example.rpgmenu;
 
 import com.example.rpgmenu.ui.Backdrop;
 import com.example.rpgmenu.ui.ThemeConfig;
+import com.example.rpgmenu.ui.Gfx;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
@@ -52,5 +55,43 @@ public class RpgMenuMod {
         int mx = (int) (mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth());
         int my = (int) (mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight());
         Backdrop.render(event.getGuiGraphics(), s.width, s.height, mx, my, false);
+    }
+
+    private static final java.util.Set<String> LOADING = java.util.Set.of("LevelLoadingScreen", "ProgressScreen", "ReceivingLevelScreen");
+
+    /**
+     * World loading screens paint the stock Minecraft dirt/blur background themselves. They only show a
+     * label, so we replace their drawing (logic and ticking stay vanilla) with our backdrop + a progress bar.
+     */
+    @SubscribeEvent
+    public void onRenderPre(ScreenEvent.Render.Pre event) {
+        if (!ThemeConfig.backdropEverywhere) return;
+        Screen s = event.getScreen();
+        if (!LOADING.contains(s.getClass().getSimpleName())) return;
+        event.setCanceled(true);
+
+        Minecraft mc = Minecraft.getInstance();
+        GuiGraphics g = event.getGuiGraphics();
+        int w = s.width, h = s.height;
+        Backdrop.render(g, w, h, event.getMouseX(), event.getMouseY(), false);
+
+        String text = s.getClass().getSimpleName().equals("ReceivingLevelScreen") ? "Загрузка местности…" : "Загрузка мира…";
+        g.drawCenteredString(mc.font, text, w / 2, h / 2 - 14, 0xFFFFFFFF);
+
+        int bw = 180, bh = 6, bx = (w - bw) / 2, by = h / 2 + 2;
+        Gfx.roundRect(g, bx, by, bw, bh, Math.min(ThemeConfig.radius, 3), 0x66000000 | ThemeConfig.panel);
+        float t = (Util.getMillis() % 1400L) / 1400f;
+        int seg = 56;
+        int sx = bx + Math.round((bw + seg) * Gfx.outCubic(t)) - seg;
+        int x1 = Math.max(bx, sx), x2 = Math.min(bx + bw, sx + seg);
+        if (x2 > x1) Gfx.roundRect(g, x1, by, x2 - x1, bh, Math.min(ThemeConfig.radius, 3), ThemeConfig.accentArgb());
+        Gfx.roundOutline(g, bx, by, bw, bh, Math.min(ThemeConfig.radius, 3), (ThemeConfig.borderAlpha << 24) | ThemeConfig.border);
+
+        // buttons of the screen (e.g. cancel) keep working
+        for (var c : s.children()) {
+            if (c instanceof net.minecraft.client.gui.components.AbstractWidget wd) {
+                wd.render(g, event.getMouseX(), event.getMouseY(), event.getPartialTick());
+            }
+        }
     }
 }

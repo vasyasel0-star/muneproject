@@ -147,6 +147,7 @@ public final class Backdrop {
     }
 
     private static void drawImg(GuiGraphics g, Img im, int w, int h, float alpha) {
+        if (w <= 0 || h <= 0) return;
         float scale = Math.max((w + PAD * 2f) / im.w, (h + PAD * 2f) / im.vis);
         int dw = Math.round(im.w * scale), dh = Math.round(im.vis * scale);
         int x = Math.round((w - dw) / 2f + parX);
@@ -169,8 +170,12 @@ public final class Backdrop {
         lastMs = now;
         float k = Math.min(1f, dt * 6f);
         float pw = Math.min(ThemeConfig.parallax, PAD - 2);
-        parX += ((w / 2f - mx) / (w / 2f) * pw - parX) * k;
-        parY += ((h / 2f - my) / (h / 2f) * pw * 0.66f - parY) * k;
+        // The cursor can be far outside the window (alt-tab, second monitor): clamp, otherwise the
+        // picture slides past its padding and shows empty edges for a moment.
+        float nx = Math.max(-1f, Math.min(1f, (w / 2f - mx) / (w / 2f)));
+        float ny = Math.max(-1f, Math.min(1f, (h / 2f - my) / (h / 2f)));
+        parX += (nx * pw - parX) * k;
+        parY += (ny * pw * 0.66f - parY) * k;
 
         if ((ThemeConfig.bgMode == 1 || ThemeConfig.bgMode == 6) && sources.size() > 1) {
             slideTimer += dt;

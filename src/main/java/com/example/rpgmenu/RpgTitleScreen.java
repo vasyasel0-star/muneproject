@@ -119,25 +119,27 @@ public class RpgTitleScreen extends Screen {
 
     @Override
     protected void init() {
-        int left = 40, bw = 220;
+        float bs = ThemeConfig.buttonScale / 100f;
+        int left = 40, bw = Math.round(220 * bs);
+        int hMain = Math.round(40 * bs), hBtn = Math.round(26 * bs), stepMain = hMain + 12, stepBtn = hBtn + 6;
         boolean sub = !ThemeConfig.subtitle.isBlank();
         int y = Math.max(80, (int) (26 + 9 * logoScale() + (sub ? 22 : 12) + 20));
-        continueBtn = new GlassButton(left, y, bw, 40, Component.literal("Продолжить"), this::continueGame).accent();
+        continueBtn = new GlassButton(left, y, bw, hMain, Component.literal("Продолжить"), this::continueGame).accent().scaled();
         addRenderableWidget(continueBtn);
         applyContinueState();
-        y += 52;
+        y += stepMain;
 
-        addRenderableWidget(new GlassButton(left, y, bw, 26, Component.literal("Одиночная игра"),
-                () -> mc.setScreen(new WorldSelectScreen(this))));
-        y += 32;
-        addRenderableWidget(new GlassButton(left, y, bw, 26, Component.literal("Сетевая игра"),
-                () -> mc.setScreen(new JoinMultiplayerScreen(this))));
-        y += 32;
-        addRenderableWidget(new GlassButton(left, y, bw, 26, Component.literal("Моды"),
-                () -> mc.setScreen(new ModListScreen(this))));
-        y += 32;
-        addRenderableWidget(new GlassButton(left, y, bw, 26, Component.literal("Настройки"),
-                () -> mc.setScreen(new OptionsScreen(this, mc.options))));
+        addRenderableWidget(new GlassButton(left, y, bw, hBtn, Component.literal("Одиночная игра"),
+                () -> mc.setScreen(new WorldSelectScreen(this))).scaled());
+        y += stepBtn;
+        addRenderableWidget(new GlassButton(left, y, bw, hBtn, Component.literal("Сетевая игра"),
+                () -> mc.setScreen(new JoinMultiplayerScreen(this))).scaled());
+        y += stepBtn;
+        addRenderableWidget(new GlassButton(left, y, bw, hBtn, Component.literal("Моды"),
+                () -> mc.setScreen(new ModListScreen(this))).scaled());
+        y += stepBtn;
+        addRenderableWidget(new GlassButton(left, y, bw, hBtn, Component.literal("Настройки"),
+                () -> mc.setScreen(new OptionsScreen(this, mc.options))).scaled());
 
         int s = 24, gap = 6, ry = height - 16 - s;
         int rx = width - 16 - s;
