@@ -6,7 +6,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.CubeMap;
 import net.minecraft.client.renderer.PanoramaRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
@@ -182,7 +182,7 @@ public final class Backdrop {
         if (fade < 1f) fade = Math.min(1f, fade + dt / 1.2f);
 
         if (ThemeConfig.bgMode == 4) {
-            if (panorama == null) panorama = new PanoramaRenderer(TitleScreen.CUBE_MAP);
+            if (panorama == null) panorama = new PanoramaRenderer(new CubeMap(ResourceLocation.withDefaultNamespace("textures/gui/title/background/panorama")));
             panorama.render(g, w, h, 1f, dt * 20f);
         } else if (ThemeConfig.bgMode == 5) {
             Screen.renderMenuBackgroundTexture(g, Screen.MENU_BACKGROUND, 0, 0, 0f, 0f, w, h);
