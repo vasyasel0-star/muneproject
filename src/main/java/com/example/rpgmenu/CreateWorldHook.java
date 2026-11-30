@@ -58,7 +58,7 @@ public class CreateWorldHook {
         e.addListener(new GlassButton(bx, by, bw, 22, Component.literal("Новое меню мира"),
                 () -> Minecraft.getInstance().setScreen(new WorldExtrasScreen(s, true)))
                 .slide(0).centered().accent()
-                .tip(Component.literal("Меню создания мира в стиле Bedrock: режим, сложность, правила, пресеты, сид")));
+                .tip(Component.literal("Меню создания мира в стиле Bedrock: режим, сложность, правила, сид")));
 
         if (ThemeConfig.createWorldFirst && HANDLED.add(s)) {
             Minecraft mc = Minecraft.getInstance();

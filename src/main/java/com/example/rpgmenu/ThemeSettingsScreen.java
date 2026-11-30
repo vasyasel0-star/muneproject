@@ -79,13 +79,16 @@ public class ThemeSettingsScreen extends Screen {
         list.clear();
         buildPage();
 
-        int by = height - 34, bw = (listW - 8) / 2;
+        int by = height - 34, bw = (listW - 16) / 3;
         addRenderableWidget(new GlassButton(listX, by, bw, 24, Component.literal("Сбросить всё"), () -> {
             ThemeConfig.resetDefaults();
             Backdrop.reload();
             rebuildWidgets();
         }).slide(0).centered().danger(0xE03030));
-        addRenderableWidget(new GlassButton(listX + bw + 8, by, bw, 24, Component.literal("Готово"), this::onClose)
+        addRenderableWidget(new GlassButton(listX + bw + 8, by, bw, 24, Component.literal("Расположение кнопок"),
+                () -> mc.setScreen(new LayoutEditorScreen(this)))
+                .slide(0).centered().tip(Component.literal("Перетаскивай кнопки главного меню куда угодно")));
+        addRenderableWidget(new GlassButton(listX + 2 * (bw + 8), by, bw, 24, Component.literal("Готово"), this::onClose)
                 .slide(0).centered().accent());
     }
 
@@ -114,6 +117,9 @@ public class ThemeSettingsScreen extends Screen {
                         .hint("Для светлячков и искр. Снег всегда белый, звёзды — естественных оттенков"));
             }
             case 1 -> {
+                list.add(OptionList.header("Расположение"));
+                list.add(OptionList.button("Изменить расположение кнопок главного меню…", () -> mc.setScreen(new LayoutEditorScreen(this)))
+                        .hint("Двигай кнопки мышью куда угодно: «Продолжить» наверх, «Выйти» вниз и т.д."));
                 list.add(OptionList.header("Кнопки"));
                 list.add(OptionList.toggle("Тема на ванильных кнопках (пауза, настройки...)", () -> ThemeConfig.themeVanillaButtons, v -> ThemeConfig.themeVanillaButtons = v)
                         .hint("Кнопки Minecraft вне нашего меню тоже получают цвета выбранной темы"));

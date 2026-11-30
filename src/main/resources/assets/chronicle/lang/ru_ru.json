@@ -97,7 +97,7 @@
   "chronicle.set.dim": "Затемнять игру позади",
   "chronicle.set.on": "Вкл",
   "chronicle.set.off": "Выкл",
-  "chronicle.set.hint": "Клик: следующее значение, ПКМ: предыдущее",
+  "chronicle.set.hint": "Клик / колесо / стрелки ← →: изменить значение, ПКМ: назад. ↑ ↓ — выбор строки",
   "chronicle.color.amber": "Янтарный",
   "chronicle.color.red": "Красный",
   "chronicle.color.green": "Зелёный",

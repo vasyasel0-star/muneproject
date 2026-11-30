@@ -1,0 +1,112 @@
+package com.example.rpgmenu.ui;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Properties;
+
+/**
+ * Свои положения и размеры кнопок главного меню (config/rpgmenu_layout.properties).
+ * Позиция хранится как доля свободного места на экране, поэтому кнопка остаётся на экране при любом размере окна.
+ */
+public final class ButtonLayout {
+    /** fx, fy — 0..1 доля свободного места по ширине/высоте, w и h — размер в пикселях. */
+    public record Rect(float fx, float fy, int w, int h) {}
+
+    private static final Map<String, Rect> MAP = new HashMap<>();
+
+    static {
+        load();
+    }
+
+    private ButtonLayout() {}
+
+    private static Path file() {
+        return ThemeConfig.configDir().resolve("rpgmenu_layout.properties");
+    }
+
+    public static Rect get(String id) {
+        return MAP.get(id);
+    }
+
+    public static void set(String id, Rect r) {
+        MAP.put(id, r);
+    }
+
+    public static void remove(String id) {
+        MAP.remove(id);
+    }
+
+    public static void clear() {
+        MAP.clear();
+    }
+
+    public static Rect fromPixels(int x, int y, int w, int h, int sw, int sh) {
+        float fx = sw - w <= 0 ? 0f : x / (float) (sw - w);
+        float fy = sh - h <= 0 ? 0f : y / (float) (sh - h);
+        return new Rect(Math.max(0f, Math.min(1f, fx)), Math.max(0f, Math.min(1f, fy)), w, h);
+    }
+
+    /** Итоговый прямоугольник {x, y, w, h}: сохранённый, если есть, иначе стандартный. Всегда внутри экрана. */
+    public static int[] resolve(String id, int sw, int sh, int dx, int dy, int dw, int dh) {
+        Rect r = MAP.get(id);
+        if (r == null) return new int[] {dx, dy, dw, dh};
+        return resolve(r, sw, sh);
+    }
+
+    /** Переводит сохранённую долю в пиксели для экрана sw x sh. */
+    public static int[] resolve(Rect r, int sw, int sh) {
+        int w = Math.max(16, Math.min(r.w(), sw));
+        int h = Math.max(12, Math.min(r.h(), sh));
+        int x = Math.round(r.fx() * Math.max(0, sw - w));
+        int y = Math.round(r.fy() * Math.max(0, sh - h));
+        return new int[] {x, y, w, h};
+    }
+
+    public static void load() {
+        MAP.clear();
+        try {
+            Path f = file();
+            if (!Files.isRegularFile(f)) return;
+            Properties p = new Properties();
+            try (Reader r = Files.newBufferedReader(f)) {
+                p.load(r);
+            }
+            for (String k : p.stringPropertyNames()) {
+                if (!k.endsWith(".fx")) continue;
+                String id = k.substring(0, k.length() - 3);
+                try {
+                    float fx = Float.parseFloat(p.getProperty(id + ".fx"));
+                    float fy = Float.parseFloat(p.getProperty(id + ".fy"));
+                    int w = Integer.parseInt(p.getProperty(id + ".w"));
+                    int h = Integer.parseInt(p.getProperty(id + ".h"));
+                    MAP.put(id, new Rect(fx, fy, w, h));
+                } catch (Exception ignored) {
+                    // битая запись — кнопка останется на стандартном месте
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void save() {
+        try {
+            Properties p = new Properties();
+            for (Map.Entry<String, Rect> e : MAP.entrySet()) {
+                Rect r = e.getValue();
+                p.setProperty(e.getKey() + ".fx", String.valueOf(r.fx()));
+                p.setProperty(e.getKey() + ".fy", String.valueOf(r.fy()));
+                p.setProperty(e.getKey() + ".w", String.valueOf(r.w()));
+                p.setProperty(e.getKey() + ".h", String.valueOf(r.h()));
+            }
+            Files.createDirectories(ThemeConfig.configDir());
+            try (Writer w = Files.newBufferedWriter(file())) {
+                p.store(w, "RPG Menu button layout");
+            }
+        } catch (Exception ignored) {
+        }
+    }
+}

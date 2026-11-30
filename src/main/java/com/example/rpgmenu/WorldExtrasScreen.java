@@ -20,6 +20,7 @@ import net.minecraft.world.level.GameRules;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -30,14 +31,17 @@ import java.util.Random;
  * customization, datapacks...) stays untouched and keeps working.
  */
 public class WorldExtrasScreen extends Screen {
-    private static final String[] TABS = {"Основное", "Правила игры", "Пресеты"};
+    private static final String[] TABS = {"Основное", "Правила игры"};
     private static final SelectedGameMode[] MODES = {SelectedGameMode.SURVIVAL, SelectedGameMode.CREATIVE, SelectedGameMode.HARDCORE};
     private static final String[] MODE_NAMES = {"Выживание", "Творчество", "Хардкор"};
     private static final String[] DIFF_NAMES = {"Мирная", "Лёгкая", "Нормальная", "Сложная"};
 
     private static int page = 0;
 
-    private record Preset(String name, String desc, Runnable apply) {}
+    /** Самые используемые правила — показываются наверху вкладки «Правила игры». */
+    private static final List<String> FAVORITES = List.of("keepInventory", "doDaylightCycle", "doWeatherCycle",
+            "doMobSpawning", "mobGriefing", "naturalRegeneration", "doFireTick", "doInsomnia", "doImmediateRespawn",
+            "fallDamage", "randomTickSpeed", "playersSleepingPercentage");
 
     private final CreateWorldScreen parent;
     private final WorldCreationUiState st;
@@ -54,6 +58,7 @@ public class WorldExtrasScreen extends Screen {
         this.parent = parent;
         this.fromVanilla = fromVanilla;
         this.st = parent.getUiState();
+        if (page >= TABS.length) page = 0;
     }
 
     // ---------- layout (Bedrock-style: card + tabs on the left, settings panel on the right) ----------
@@ -119,11 +124,8 @@ public class WorldExtrasScreen extends Screen {
         listH = Math.max(40, panelY + panelH - listY - 20);
         list.setBounds(listX, listY, listW, listH);
         list.clear();
-        switch (page) {
-            case 0 -> buildMain();
-            case 1 -> buildRules();
-            default -> buildPresets();
-        }
+        if (page == 0) buildMain();
+        else buildRules();
     }
 
     // ---------- pages ----------
@@ -172,6 +174,7 @@ public class WorldExtrasScreen extends Screen {
     private void buildRules() {
         GameRules rules = st.getGameRules();
         Map<GameRules.Category, List<OptionList.Row>> byCat = new EnumMap<>(GameRules.Category.class);
+        Map<String, OptionList.Row> fav = new HashMap<>();
 
         // Walks every registered rule, including the ones added by other mods.
         GameRules.visitGameRuleTypes(new GameRules.GameRuleTypeVisitor() {
@@ -187,7 +190,8 @@ public class WorldExtrasScreen extends Screen {
                                     }
                                 })
                         .hint(key.getId() + "  ·  по умолчанию: " + (def ? "вкл" : "выкл"));
-                byCat.computeIfAbsent(key.getCategory(), c -> new ArrayList<>()).add(row);
+                if (FAVORITES.contains(key.getId())) fav.put(key.getId(), row);
+                else byCat.computeIfAbsent(key.getCategory(), c -> new ArrayList<>()).add(row);
             }
 
             @Override
@@ -203,80 +207,28 @@ public class WorldExtrasScreen extends Screen {
                                     }
                                 })
                         .hint(key.getId() + "  ·  по умолчанию: " + def + "  ·  Shift ×10, Ctrl ×100");
-                byCat.computeIfAbsent(key.getCategory(), c -> new ArrayList<>()).add(row);
+                if (FAVORITES.contains(key.getId())) fav.put(key.getId(), row);
+                else byCat.computeIfAbsent(key.getCategory(), c -> new ArrayList<>()).add(row);
             }
         });
 
-        list.add(OptionList.button("Сбросить все правила по умолчанию", () -> {
-            resetRules();
-            rebuildWidgets();
-        }));
+        // сначала то, что нужно чаще всего
+        if (!fav.isEmpty()) {
+            list.add(OptionList.header("Основные правила"));
+            for (String id : FAVORITES) {
+                OptionList.Row r = fav.get(id);
+                if (r != null) list.add(r);
+            }
+        }
         for (Map.Entry<GameRules.Category, List<OptionList.Row>> e : byCat.entrySet()) {
             list.add(OptionList.header(Component.translatable(e.getKey().getDescriptionId()).getString()));
             for (OptionList.Row r : e.getValue()) list.add(r);
         }
-    }
-
-    private void buildPresets() {
-        list.add(OptionList.header("Быстрые пресеты (меняют режим, сложность и правила)"));
-        for (Preset p : presets()) {
-            list.add(OptionList.button(p.name(), () -> p.apply().run()).hint(p.desc()));
-        }
-        list.add(OptionList.info("Название мира и сид пресеты не трогают. После применения проверь вкладки."));
-    }
-
-    private List<Preset> presets() {
-        List<Preset> l = new ArrayList<>();
-        l.add(new Preset("Классика", "Обычное выживание: нормальная сложность, правила по умолчанию", () -> {
+        list.add(OptionList.header("Сброс"));
+        list.add(OptionList.button("Сбросить все правила по умолчанию", () -> {
             resetRules();
-            st.setGameMode(SelectedGameMode.SURVIVAL);
-            st.setDifficulty(Difficulty.NORMAL);
-            st.setAllowCommands(false);
-            st.setGenerateStructures(true);
-            st.setBonusChest(false);
+            rebuildWidgets();
         }));
-        l.add(new Preset("Лёгкое выживание", "Лёгкая сложность, инвентарь сохраняется после смерти, без фантомов", () -> {
-            resetRules();
-            st.setGameMode(SelectedGameMode.SURVIVAL);
-            st.setDifficulty(Difficulty.EASY);
-            setBool("keepInventory", true);
-            setBool("doInsomnia", false);
-            setBool("doPatrolSpawning", false);
-        }));
-        l.add(new Preset("Хардкор+", "Одна жизнь, без естественной регенерации здоровья", () -> {
-            resetRules();
-            st.setGameMode(SelectedGameMode.HARDCORE);
-            st.setDifficulty(Difficulty.HARD);
-            setBool("naturalRegeneration", false);
-        }));
-        l.add(new Preset("Творческая песочница", "Творчество + читы, без мобов, дня-ночи, погоды и огня", () -> {
-            resetRules();
-            st.setGameMode(SelectedGameMode.CREATIVE);
-            st.setAllowCommands(true);
-            st.setBonusChest(false);
-            setBool("doMobSpawning", false);
-            setBool("doDaylightCycle", false);
-            setBool("doWeatherCycle", false);
-            setBool("doFireTick", false);
-            setBool("mobGriefing", false);
-        }));
-        l.add(new Preset("Мирный строитель", "Выживание без мобов и разрушения мобами", () -> {
-            resetRules();
-            st.setGameMode(SelectedGameMode.SURVIVAL);
-            st.setDifficulty(Difficulty.PEACEFUL);
-            setBool("mobGriefing", false);
-            setBool("keepInventory", true);
-        }));
-        l.add(new Preset("Приключение с модами", "Выживание, читы включены, структуры включены, быстрый рост растений", () -> {
-            resetRules();
-            st.setGameMode(SelectedGameMode.SURVIVAL);
-            st.setDifficulty(Difficulty.NORMAL);
-            st.setAllowCommands(true);
-            st.setGenerateStructures(true);
-            setBool("keepInventory", true);
-            setInt("randomTickSpeed", 6);
-        }));
-        return l;
     }
 
     // ---------- game rule helpers (by rule id, so they compile independent of rule constants) ----------
@@ -296,34 +248,6 @@ public class WorldExtrasScreen extends Screen {
             public void visitInteger(GameRules.Key<GameRules.IntegerValue> key, GameRules.Type<GameRules.IntegerValue> type) {
                 try {
                     rules.getRule(key).set(type.createRule().get(), null);
-                } catch (Exception ignored) {
-                }
-            }
-        });
-    }
-
-    private void setBool(String id, boolean value) {
-        GameRules rules = st.getGameRules();
-        GameRules.visitGameRuleTypes(new GameRules.GameRuleTypeVisitor() {
-            @Override
-            public void visitBoolean(GameRules.Key<GameRules.BooleanValue> key, GameRules.Type<GameRules.BooleanValue> type) {
-                if (!key.getId().equals(id)) return;
-                try {
-                    rules.getRule(key).set(value, null);
-                } catch (Exception ignored) {
-                }
-            }
-        });
-    }
-
-    private void setInt(String id, int value) {
-        GameRules rules = st.getGameRules();
-        GameRules.visitGameRuleTypes(new GameRules.GameRuleTypeVisitor() {
-            @Override
-            public void visitInteger(GameRules.Key<GameRules.IntegerValue> key, GameRules.Type<GameRules.IntegerValue> type) {
-                if (!key.getId().equals(id)) return;
-                try {
-                    rules.getRule(key).set(value, null);
                 } catch (Exception ignored) {
                 }
             }

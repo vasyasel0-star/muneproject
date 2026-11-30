@@ -105,4 +105,33 @@ public final class Gfx {
             g.fill(x + w - inset - 1, y + h - 1 - i, x + w - inset, y + h - i, color);
         }
     }
+
+    private static int cornerInset(int r, int row) {
+        if (r <= 0 || row >= r) return 0;
+        double dy = r - row - 0.5;
+        return (int) Math.round(r - Math.sqrt(r * r - dy * dy));
+    }
+
+    /**
+     * "Liquid glass" gloss that follows the rounded shape, so round icon buttons get it too
+     * (a plain rectangle inset by the radius has zero width on a fully round 24px button).
+     */
+    public static void liquidGloss(GuiGraphics g, int x, int y, int w, int h, int r, float e) {
+        r = Math.min(r, Math.min(w, h) / 2);
+        int half = Math.max(2, h / 2);
+        int topA = Math.round(0x50 + 0x30 * e);
+        for (int i = 1; i < half; i++) {
+            int in = cornerInset(r, i) + 1;
+            int a = i == 1 ? 0x90 : Math.round(topA * (1f - i / (float) half));
+            if (a <= 0 || x + in >= x + w - in) continue;
+            g.fill(x + in, y + i, x + w - in, y + i + 1, (a << 24) | 0xFFFFFF);
+        }
+        int q = Math.max(1, h / 4);
+        for (int i = 0; i < q; i++) {
+            int in = cornerInset(r, i + 1) + 1;
+            int a = Math.round(0x28 * (1f - i / (float) q));
+            if (a <= 0 || x + in >= x + w - in) continue;
+            g.fill(x + in, y + h - 2 - i, x + w - in, y + h - 1 - i, (a << 24) | 0xFFFFFF);
+        }
+    }
 }

@@ -1,6 +1,7 @@
 package com.example.rpgmenu;
 
 import com.example.rpgmenu.ui.Backdrop;
+import com.example.rpgmenu.ui.ButtonLayout;
 import com.example.rpgmenu.ui.Gfx;
 import com.example.rpgmenu.ui.GlassButton;
 import com.example.rpgmenu.ui.ThemeConfig;
@@ -40,7 +41,9 @@ import java.nio.file.Path;
 import java.text.DateFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Date;
 import java.util.Locale;
 
@@ -50,7 +53,7 @@ public class RpgTitleScreen extends Screen {
             "Совет: нажми ★ у мира, чтобы закрепить его вверху списка.",
             "Совет: слайдшоу фона включается в настройках темы → «Фон и эффекты».",
             "Совет: положи rpgmenu_skin.png в папку config — персонаж получит этот скин.",
-            "Совет: при создании мира кнопка «Доп. настройки» открывает правила игры и пресеты.",
+            "Совет: при создании мира кнопка «Доп. настройки» открывает правила игры.",
             "Совет: Mods → RPG Menu → Config открывает настройки темы.",
             "Совет: темы «Минимализм» и «Жидкое стекло» — в настройках темы → «Цвета».",
             "Совет: свой фон — файл rpgmenu_bg.png в папке config.",
@@ -117,50 +120,87 @@ public class RpgTitleScreen extends Screen {
         return ThemeConfig.logoScale / 10f;
     }
 
-    @Override
-    protected void init() {
+    /** Кнопка главного меню: id, подпись, вид (0 обычная, 1 главная, 2 значок, 3 красный значок, 4 акцентная малая), размеры. */
+    public record Slot(String id, String label, int kind, int x, int y, int w, int h, String tip) {
+        public Slot at(int nx, int ny, int nw, int nh) {
+            return new Slot(id, label, kind, nx, ny, nw, nh, tip);
+        }
+    }
+
+    /** Стандартная раскладка кнопок для экрана width x height. */
+    public static List<Slot> defaultSlots(int width, int height) {
         float bs = ThemeConfig.buttonScale / 100f;
         int left = 40, bw = Math.round(220 * bs);
         int hMain = Math.round(40 * bs), hBtn = Math.round(26 * bs), stepMain = hMain + 12, stepBtn = hBtn + 6;
+        float logo = ThemeConfig.logoScale / 10f;
         boolean sub = !ThemeConfig.subtitle.isBlank();
-        int y = Math.max(80, (int) (26 + 9 * logoScale() + (sub ? 22 : 12) + 20));
-        continueBtn = new GlassButton(left, y, bw, hMain, Component.literal("Продолжить"), this::continueGame).accent().scaled();
-        addRenderableWidget(continueBtn);
-        applyContinueState();
+        int y = Math.max(80, (int) (26 + 9 * logo + (sub ? 22 : 12) + 20));
+        List<Slot> l = new ArrayList<>();
+        l.add(new Slot("continue", "Продолжить", 1, left, y, bw, hMain, null));
         y += stepMain;
-
-        addRenderableWidget(new GlassButton(left, y, bw, hBtn, Component.literal("Одиночная игра"),
-                () -> mc.setScreen(new WorldSelectScreen(this))).scaled());
+        l.add(new Slot("single", "Одиночная игра", 0, left, y, bw, hBtn, null));
         y += stepBtn;
-        addRenderableWidget(new GlassButton(left, y, bw, hBtn, Component.literal("Сетевая игра"),
-                () -> mc.setScreen(new JoinMultiplayerScreen(this))).scaled());
+        l.add(new Slot("multi", "Сетевая игра", 0, left, y, bw, hBtn, null));
         y += stepBtn;
-        addRenderableWidget(new GlassButton(left, y, bw, hBtn, Component.literal("Моды"),
-                () -> mc.setScreen(new ModListScreen(this))).scaled());
+        l.add(new Slot("mods", "Моды", 0, left, y, bw, hBtn, null));
         y += stepBtn;
-        addRenderableWidget(new GlassButton(left, y, bw, hBtn, Component.literal("Настройки"),
-                () -> mc.setScreen(new OptionsScreen(this, mc.options))).scaled());
+        l.add(new Slot("options", "Настройки", 0, left, y, bw, hBtn, null));
 
         int s = 24, gap = 6, ry = height - 16 - s;
         int rx = width - 16 - s;
-        addRenderableWidget(new GlassButton(rx, ry, s, s, Component.literal("X"), mc::stop)
-                .slide(0).centered().danger(0xE03030).tip(Component.literal("Выход из игры")));
+        l.add(new Slot("exit", "X", 3, rx, ry, s, s, "Выход из игры"));
         rx -= s + gap;
-        addRenderableWidget(new GlassButton(rx, ry, s, s, Component.literal("Dir"),
-                () -> Util.getPlatform().openFile(mc.gameDirectory))
-                .slide(0).centered().tip(Component.literal("Открыть папку .minecraft")));
+        l.add(new Slot("dir", "Dir", 2, rx, ry, s, s, "Открыть папку .minecraft"));
         rx -= s + gap;
-        addRenderableWidget(new GlassButton(rx, ry, s, s, Component.literal("Ac"),
-                () -> mc.setScreen(new AccessibilityOptionsScreen(this, mc.options)))
-                .slide(0).centered().tip(Component.literal("Специальные возможности")));
+        l.add(new Slot("access", "Ac", 2, rx, ry, s, s, "Специальные возможности"));
         rx -= s + gap;
-        addRenderableWidget(new GlassButton(rx, ry, s, s, Component.literal("Lg"),
-                () -> mc.setScreen(new LanguageSelectScreen(this, mc.options, mc.getLanguageManager())))
-                .slide(0).centered().tip(Component.literal("Язык")));
+        l.add(new Slot("lang", "Lg", 2, rx, ry, s, s, "Язык"));
         rx -= 44 + gap;
-        addRenderableWidget(new GlassButton(rx, ry, 44, s, Component.literal("Тема"),
-                () -> mc.setScreen(new ThemeSettingsScreen(this)))
-                .slide(0).centered().accent().tip(Component.literal("Настройки RPG Menu: цвета, фон, игрок")));
+        l.add(new Slot("theme", "Тема", 4, rx, ry, 44, s, "Настройки RPG Menu: цвета, фон, игрок"));
+        return l;
+    }
+
+    /** Раскладка с учётом того, что пользователь переставил в редакторе. */
+    public static List<Slot> slots(int width, int height) {
+        List<Slot> out = new ArrayList<>();
+        for (Slot d : defaultSlots(width, height)) {
+            int[] r = ButtonLayout.resolve(d.id(), width, height, d.x(), d.y(), d.w(), d.h());
+            out.add(d.at(r[0], r[1], r[2], r[3]));
+        }
+        return out;
+    }
+
+    private Runnable action(String id) {
+        return switch (id) {
+            case "continue" -> this::continueGame;
+            case "single" -> () -> mc.setScreen(new WorldSelectScreen(this));
+            case "multi" -> () -> mc.setScreen(new JoinMultiplayerScreen(this));
+            case "mods" -> () -> mc.setScreen(new ModListScreen(this));
+            case "options" -> () -> mc.setScreen(new OptionsScreen(this, mc.options));
+            case "exit" -> mc::stop;
+            case "dir" -> () -> Util.getPlatform().openFile(mc.gameDirectory);
+            case "access" -> () -> mc.setScreen(new AccessibilityOptionsScreen(this, mc.options));
+            case "lang" -> () -> mc.setScreen(new LanguageSelectScreen(this, mc.options, mc.getLanguageManager()));
+            default -> () -> mc.setScreen(new ThemeSettingsScreen(this));
+        };
+    }
+
+    @Override
+    protected void init() {
+        for (Slot s : slots(width, height)) {
+            GlassButton b = new GlassButton(s.x(), s.y(), s.w(), s.h(), Component.literal(s.label()), action(s.id()));
+            switch (s.kind()) {
+                case 0 -> b.scaled();
+                case 1 -> b.accent().scaled();
+                case 2 -> b.slide(0).centered();
+                case 3 -> b.slide(0).centered().danger(0xE03030);
+                default -> b.slide(0).centered().accent();
+            }
+            if (s.tip() != null) b.tip(Component.literal(s.tip()));
+            if (s.id().equals("continue")) continueBtn = b;
+            addRenderableWidget(b);
+        }
+        applyContinueState();
     }
 
     private void continueGame() {

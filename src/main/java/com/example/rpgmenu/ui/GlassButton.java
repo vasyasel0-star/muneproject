@@ -83,11 +83,8 @@ public class GlassButton extends AbstractWidget {
         Gfx.roundOutline(g, ox, getY(), w, ht, r, Gfx.lerpColor(idle, target, e));
 
         if (ThemeConfig.liquid && active) {
-            // "liquid glass": specular top highlight, soft inner glow, bright rim
-            int ia = Math.round(0x50 + 0x30 * e);
-            g.fillGradient(ox + r, getY() + 1, ox + w - r, getY() + ht / 2, (ia << 24) | 0xFFFFFF, 0x00FFFFFF);
-            g.fill(ox + r, getY() + 1, ox + w - r, getY() + 2, 0x90FFFFFF);
-            g.fillGradient(ox + r, getY() + ht - 1 - ht / 4, ox + w - r, getY() + ht - 1, 0x00FFFFFF, 0x28FFFFFF);
+            // "liquid glass": specular top highlight, soft inner glow — follows the button's rounded shape
+            Gfx.liquidGloss(g, ox, getY(), w, ht, r, e);
         }
 
         Font font = Minecraft.getInstance().font;
