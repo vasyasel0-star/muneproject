@@ -370,14 +370,14 @@ public class ChronicleScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float partial) {
-        if (Theme.cfg().dim) g.fillGradient(0, 0, width, height, 0xC0101010, 0xD0000000);
+        if (Theme.dim()) g.fillGradient(0, 0, width, height, 0xC0101010, 0xD0000000);
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
         super.render(g, mx, my, partial);
 
-        boolean rd = Theme.cfg().round;
+        boolean rd = Theme.round();
         rr(g, px - 1, py - 1, px + pw + 1, py + ph + 1, Theme.border(), rd, rd, rd, rd);
         rr(g, px, py, px + pw, py + ph, Theme.shade(0f), rd, rd, rd, rd);
 
@@ -423,7 +423,7 @@ public class ChronicleScreen extends Screen {
     }
 
     private void renderHeader(GuiGraphics g, int mx, int my) {
-        boolean rd = Theme.cfg().round;
+        boolean rd = Theme.round();
         rr(g, px, py, px + pw, py + HEAD, Theme.shade(0.05f), rd, rd, false, false);
         g.fill(px, py + HEAD, px + pw, py + HEAD + 1, Theme.accent());
         rr(g, px, py, px + 3, py + HEAD, Theme.accent(), rd, false, false, false);
@@ -468,7 +468,7 @@ public class ChronicleScreen extends Screen {
     }
 
     private void renderSidebar(GuiGraphics g, int mx, int my) {
-        rr(g, px, py + HEAD + 1, px + SIDE, py + ph, Theme.shade(-0.2f), false, false, Theme.cfg().round, false);
+        rr(g, px, py + HEAD + 1, px + SIDE, py + ph, Theme.shade(-0.2f), false, false, Theme.round(), false);
         g.fill(px + SIDE, py + HEAD + 1, px + SIDE + 1, py + ph, Theme.shade(0.1f));
 
         for (int i = 0; i < pages.size(); i++) {

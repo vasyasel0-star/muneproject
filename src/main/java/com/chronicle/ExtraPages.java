@@ -231,14 +231,9 @@ public final class ExtraPages {
         Theme.Cfg c = Theme.cfg();
         List<Row> r = new ArrayList<>();
         r.add(Row.header(t("set.header")));
-        r.add(Row.of(t("set.accent"), I18n.get("chronicle.color." + Theme.ACCENT_KEYS[c.accent])));
-        r.add(Row.of(t("set.bg"), I18n.get("chronicle.color." + Theme.BG_KEYS[c.bg])));
-        r.add(Row.of(t("set.opacity"), Theme.OPACITY[c.opacity] + "%"));
-        r.add(Row.of(t("set.dim"), I18n.get(c.dim ? "chronicle.set.on" : "chronicle.set.off")));
         r.add(Row.of(t("set.repl_adv"), I18n.get(c.replaceAdv ? "chronicle.set.on" : "chronicle.set.off")));
         r.add(Row.of(t("set.repl_stats"), I18n.get(c.replaceStats ? "chronicle.set.on" : "chronicle.set.off")));
         r.add(Row.of(t("set.adv_style"), I18n.get("chronicle.style." + Theme.STYLE_KEYS[c.advStyle])));
-        r.add(Row.of(t("set.round"), I18n.get(c.round ? "chronicle.set.on" : "chronicle.set.off")));
         r.add(Row.spacer());
         r.add(Row.note(t("set.hint")));
         return List.of(new PageBuilder.Page(t("set.header"), r));

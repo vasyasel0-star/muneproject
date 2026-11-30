@@ -44,9 +44,13 @@ public class WorldExtrasScreen extends Screen {
     private EditBox nameBox, seedBox;
     private int listX, listY, listW, listH;
 
-    public WorldExtrasScreen(CreateWorldScreen parent) {
-        super(Component.literal("Доп. настройки мира"));
+    /** true = opened from the vanilla screen's button, so Esc just goes back there. */
+    private final boolean fromVanilla;
+
+    public WorldExtrasScreen(CreateWorldScreen parent, boolean fromVanilla) {
+        super(Component.literal("Создание мира"));
         this.parent = parent;
+        this.fromVanilla = fromVanilla;
         this.st = parent.getUiState();
     }
 
@@ -94,9 +98,14 @@ public class WorldExtrasScreen extends Screen {
             default -> buildPresets();
         }
 
-        int by = height - 34;
-        addRenderableWidget(new GlassButton(listX, by, listW, 24, Component.literal("Готово — вернуться к созданию мира"),
-                this::onClose).slide(0).centered().accent());
+        int by = height - 34, bw = (listW - 16) / 3;
+        addRenderableWidget(new GlassButton(listX, by, bw, 24, Component.literal("Отмена"),
+                this::onClose).slide(0).centered().danger(0xE03030));
+        addRenderableWidget(new GlassButton(listX + bw + 8, by, bw, 24, Component.literal("Стандартное меню"),
+                () -> mc.setScreen(parent)).slide(0).centered()
+                .tip(Component.literal("Вернуться к обычному окну создания мира Minecraft")));
+        addRenderableWidget(new GlassButton(listX + 2 * (bw + 8), by, bw, 24, Component.literal("Создать мир"),
+                this::create).slide(0).centered().accent());
     }
 
     // ---------- pages ----------
@@ -123,8 +132,8 @@ public class WorldExtrasScreen extends Screen {
         list.add(OptionList.toggle("Генерировать структуры", st::isGenerateStructures, st::setGenerateStructures)
                 .hint("Деревни, крепости, руины и структуры из модов"));
         list.add(OptionList.toggle("Бонусный сундук", st::isBonusChest, st::setBonusChest));
-        list.add(OptionList.info("Тип мира и настройка модов (Lost Cities и др.) — вкладка «Мир» в ванильном окне."));
-        list.add(OptionList.button("Открыть вкладку «Мир» (тип мира, настройки модов)", this::onClose));
+        list.add(OptionList.info("Тип мира, настройки модов (Lost Cities и др.) и датапаки — в стандартном меню."));
+        list.add(OptionList.button("Тип мира и моды → стандартное меню", () -> mc.setScreen(parent)));
         list.add(OptionList.header("Сид"));
         list.add(OptionList.button("Случайный сид", () -> {
             String s = String.valueOf(new Random().nextLong());
@@ -305,9 +314,17 @@ public class WorldExtrasScreen extends Screen {
 
     // ---------- screen ----------
 
+    private void create() {
+        net.minecraft.client.gui.components.Button b = CreateWorldHook.createButton(parent);
+        if (b != null && b.active) b.onPress();
+        else mc.setScreen(parent);
+    }
+
+    /** Esc / "Отмена": leave world creation (or go back to the vanilla screen if we were opened from it). */
     @Override
     public void onClose() {
-        mc.setScreen(parent);
+        if (fromVanilla) mc.setScreen(parent);
+        else parent.onClose();
     }
 
     @Override
@@ -318,7 +335,7 @@ public class WorldExtrasScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         Backdrop.render(g, width, height, mx, my, false);
         Font font = mc.font;
-        g.drawString(font, "Доп. настройки мира", listX, 12, ThemeConfig.accentArgb(), true);
+        g.drawString(font, "Создание мира", listX, 12, ThemeConfig.accentArgb(), true);
         if (page == 0) {
             g.drawString(font, "Название мира", listX + 4, 61, 0xFFDDDDDD, false);
             g.drawString(font, "Сид", listX + 4, 83, 0xFFDDDDDD, false);

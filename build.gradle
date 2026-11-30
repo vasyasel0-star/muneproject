@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '1.0.21'
 }
 
-version = '1.2.0'
+version = '1.3.0'
 group = 'com.example.rpgmenu'
 base { archivesName = 'rpgmenu' }
 
@@ -24,16 +24,12 @@ neoForge {
         rpgmenu {
             sourceSet sourceSets.main
         }
+        chronicle {
+            sourceSet sourceSets.main
+        }
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-}
-
-// Safety net: never package leftovers of other projects (e.g. Chronicle) into this jar
-sourceSets.main.java.exclude 'com/chronicle/**'
-tasks.named('processResources') {
-    exclude 'assets/chronicle/**'
-    exclude 'META-INF/accesstransformer.cfg'
 }

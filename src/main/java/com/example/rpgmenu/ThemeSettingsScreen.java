@@ -93,6 +93,7 @@ public class ThemeSettingsScreen extends Screen {
         switch (page) {
             case 0 -> {
                 list.add(OptionList.header("Тема"));
+                list.add(OptionList.info("Тема общая: Chronicle берёт цвета отсюда автоматически."));
                 list.add(OptionList.choice("Готовая тема", () -> PRESET_NAMES[presetIdx], d -> {
                     presetIdx = Math.floorMod(presetIdx + d, PRESETS.length);
                     ThemeConfig.accent = PRESETS[presetIdx][0];
@@ -113,6 +114,10 @@ public class ThemeSettingsScreen extends Screen {
             }
             case 1 -> {
                 list.add(OptionList.header("Кнопки"));
+                list.add(OptionList.toggle("Тема на ванильных кнопках (пауза, настройки...)", () -> ThemeConfig.themeVanillaButtons, v -> ThemeConfig.themeVanillaButtons = v)
+                        .hint("Кнопки Minecraft вне нашего меню тоже получают цвета выбранной темы"));
+                list.add(OptionList.toggle("Создание мира: наше меню первым", () -> ThemeConfig.createWorldFirst, v -> ThemeConfig.createWorldFirst = v)
+                        .hint("Выключи, чтобы сразу открывалось стандартное окно создания мира"));
                 list.add(OptionList.slider("Сдвиг при наведении", 0, 24, () -> ThemeConfig.slide, v -> ThemeConfig.slide = v, " px"));
                 list.add(OptionList.slider("Прозрачность заливки", 0, 255, () -> ThemeConfig.fillAlpha, v -> ThemeConfig.fillAlpha = v, ""));
                 list.add(OptionList.slider("Прозрачность обводки", 0, 255, () -> ThemeConfig.borderAlpha, v -> ThemeConfig.borderAlpha = v, ""));
@@ -132,7 +137,15 @@ public class ThemeSettingsScreen extends Screen {
                 list.add(OptionList.choice("Источник фона", () -> ThemeConfig.BG_MODES[ThemeConfig.bgMode], d -> {
                     ThemeConfig.bgMode = Math.floorMod(ThemeConfig.bgMode + d, ThemeConfig.BG_MODES.length);
                     Backdrop.reload();
-                }).hint("Скриншоты берутся из папки screenshots. Свой фон: config/rpgmenu_bg.png"));
+                }).hint("Скриншоты, свой фон (config/rpgmenu_bg.png), панорама/плитка Minecraft или папка фонов из других версий"));
+                list.add(OptionList.button("Открыть папку фонов (кидай сюда PNG из других версий)", () -> {
+                    java.nio.file.Path d = ThemeConfig.configDir().resolve("rpgmenu_backgrounds");
+                    try {
+                        java.nio.file.Files.createDirectories(d);
+                    } catch (Exception ignored) {
+                    }
+                    Util.getPlatform().openFile(d.toFile());
+                }));
                 list.add(OptionList.slider("Смена слайдов", 3, 60, () -> ThemeConfig.slideshowSec, v -> ThemeConfig.slideshowSec = v, " c"));
                 list.add(OptionList.slider("Затемнение", 0, 100, () -> ThemeConfig.dim, v -> ThemeConfig.dim = v, " %"));
                 list.add(OptionList.slider("Параллакс за мышью", 0, 22, () -> ThemeConfig.parallax, v -> ThemeConfig.parallax = v, " px"));

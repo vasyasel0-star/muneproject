@@ -22,6 +22,7 @@ public class RpgMenuMod {
     public RpgMenuMod(IEventBus modBus, ModContainer container) {
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(new CreateWorldHook());
+        NeoForge.EVENT_BUS.register(new com.example.rpgmenu.ui.ButtonSkin());
         // Mods -> RPG Menu -> Config opens our settings screen
         container.registerExtensionPoint(IConfigScreenFactory.class,
                 (modContainer, parent) -> new ThemeSettingsScreen(parent));

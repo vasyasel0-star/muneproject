@@ -202,5 +202,6 @@
   "chronicle.srch.dropped": "dropped",
   "chronicle.srch.killed": "killed",
   "chronicle.srch.killed_by": "killed you",
-  "chronicle.set.round": "Rounded corners"
+  "chronicle.set.round": "Rounded corners",
+  "chronicle.cfg.theme_note": "Theme is shared with RPG Menu (Mods > RPG Menu > Config)"
 }

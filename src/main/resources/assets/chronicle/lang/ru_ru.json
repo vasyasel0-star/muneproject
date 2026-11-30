@@ -202,5 +202,6 @@
   "chronicle.srch.dropped": "выброшено",
   "chronicle.srch.killed": "убито",
   "chronicle.srch.killed_by": "убил вас",
-  "chronicle.set.round": "Скруглённые углы"
+  "chronicle.set.round": "Скруглённые углы",
+  "chronicle.cfg.theme_note": "Тема общая с RPG Menu (Моды → RPG Menu → Настройки)"
 }

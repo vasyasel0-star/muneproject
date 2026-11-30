@@ -5,6 +5,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.PanoramaRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 
@@ -41,6 +44,7 @@ public final class Backdrop {
     private static float parX, parY;
     private static long lastMs = Util.getMillis();
     private static FireflySystem flies;
+    private static PanoramaRenderer panorama;
     private static int fw, fh;
 
     private Backdrop() {}
@@ -56,7 +60,7 @@ public final class Backdrop {
         sources = new ArrayList<>();
         sourceIdx = 0;
         slideTimer = 0;
-        if (ThemeConfig.bgMode == 3) {
+        if (ThemeConfig.bgMode == 3 || ThemeConfig.bgMode == 4 || ThemeConfig.bgMode == 5) {
             release(cur);
             release(prev);
             cur = null;
@@ -64,7 +68,19 @@ public final class Backdrop {
             return;
         }
         Path custom = ThemeConfig.configDir().resolve("rpgmenu_bg.png");
-        if (ThemeConfig.bgMode == 2 && Files.isRegularFile(custom)) {
+        if (ThemeConfig.bgMode == 6) {
+            Path dir = ThemeConfig.configDir().resolve("rpgmenu_backgrounds");
+            try {
+                Files.createDirectories(dir);
+            } catch (Exception ignored) {
+            }
+            try (Stream<Path> s = Files.list(dir)) {
+                List<Path> all = new ArrayList<>(s.filter(f -> f.toString().toLowerCase().endsWith(".png")).sorted().toList());
+                Collections.shuffle(all);
+                sources.addAll(all);
+            } catch (Exception ignored) {
+            }
+        } else if (ThemeConfig.bgMode == 2 && Files.isRegularFile(custom)) {
             sources.add(custom);
         } else {
             Path dir = mc.gameDirectory.toPath().resolve("screenshots");
@@ -88,7 +104,7 @@ public final class Backdrop {
         loading = true;
         Path p = sources.get(sourceIdx % sources.size());
         sourceIdx++;
-        boolean screenshot = !p.getFileName().toString().equals("rpgmenu_bg.png");
+        boolean screenshot = ThemeConfig.bgMode != 6 && !p.getFileName().toString().equals("rpgmenu_bg.png");
         CompletableFuture.supplyAsync(() -> {
             try (InputStream in = Files.newInputStream(p)) {
                 NativeImage img = NativeImage.read(in);
@@ -156,7 +172,7 @@ public final class Backdrop {
         parX += ((w / 2f - mx) / (w / 2f) * pw - parX) * k;
         parY += ((h / 2f - my) / (h / 2f) * pw * 0.66f - parY) * k;
 
-        if (ThemeConfig.bgMode == 1 && sources.size() > 1) {
+        if ((ThemeConfig.bgMode == 1 || ThemeConfig.bgMode == 6) && sources.size() > 1) {
             slideTimer += dt;
             if (slideTimer >= ThemeConfig.slideshowSec && !loading) {
                 slideTimer = 0;
@@ -165,7 +181,12 @@ public final class Backdrop {
         }
         if (fade < 1f) fade = Math.min(1f, fade + dt / 1.2f);
 
-        if (cur == null) {
+        if (ThemeConfig.bgMode == 4) {
+            if (panorama == null) panorama = new PanoramaRenderer(TitleScreen.CUBE_MAP);
+            panorama.render(g, w, h, 1f, dt * 20f);
+        } else if (ThemeConfig.bgMode == 5) {
+            Screen.renderMenuBackgroundTexture(g, Screen.MENU_BACKGROUND, 0, 0, 0f, 0f, w, h);
+        } else if (cur == null) {
             g.fillGradient(0, 0, w, h, 0xFF000000 | Gfx.scale(ThemeConfig.accent, 0.22f), 0xFF05060A);
         } else {
             if (prev != null && fade < 1f) {

@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 
 /** Окно настроек мода в списке модов (Mods → Chronicle → Config). */
 public class ChronicleConfigScreen extends Screen {
-    private static final int COUNT = 8;
+    private static final int COUNT = 3;
     private final Screen parent;
 
     public ChronicleConfigScreen(Screen parent) {
@@ -23,32 +23,12 @@ public class ChronicleConfigScreen extends Screen {
         String value;
         switch (i) {
             case 0 -> {
-                key = "set.accent";
-                value = I18n.get("chronicle.color." + Theme.ACCENT_KEYS[c.accent]);
-            }
-            case 1 -> {
-                key = "set.bg";
-                value = I18n.get("chronicle.color." + Theme.BG_KEYS[c.bg]);
-            }
-            case 2 -> {
-                key = "set.opacity";
-                value = Theme.OPACITY[c.opacity] + "%";
-            }
-            case 3 -> {
-                key = "set.dim";
-                value = onOff(c.dim);
-            }
-            case 4 -> {
                 key = "set.repl_adv";
                 value = onOff(c.replaceAdv);
             }
-            case 5 -> {
+            case 1 -> {
                 key = "set.repl_stats";
                 value = onOff(c.replaceStats);
-            }
-            case 7 -> {
-                key = "set.round";
-                value = onOff(c.round);
             }
             default -> {
                 key = "set.adv_style";
@@ -85,6 +65,7 @@ public class ChronicleConfigScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float partial) {
         super.render(g, mx, my, partial);
         g.drawCenteredString(font, getTitle(), width / 2, 15, 0xFFFFFFFF);
+        g.drawCenteredString(font, Component.translatable("chronicle.cfg.theme_note"), width / 2, height - 20, 0xFFAAAAAA);
     }
 
     @Override

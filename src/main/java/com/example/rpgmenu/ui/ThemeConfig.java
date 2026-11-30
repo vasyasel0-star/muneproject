@@ -17,11 +17,13 @@ public final class ThemeConfig {
     public static int bgMode, particleMode, slideshowSec;
     // flags
     public static boolean fireflies, vignette, showPlayer, hoverSound, showClock, showTips, titleShimmer, showBadge;
+    public static boolean createWorldFirst, themeVanillaButtons;
     public static boolean backdropEverywhere, playerFollowMouse, playerIdle, useCustomSkin, skinSlim, liquid;
     // text
     public static String title, subtitle;
 
-    public static final String[] BG_MODES = {"Последний скриншот", "Слайдшоу скриншотов", "Свой фон (config/rpgmenu_bg.png)", "Градиент"};
+    public static final String[] BG_MODES = {"Последний скриншот", "Слайдшоу скриншотов", "Свой фон (config/rpgmenu_bg.png)", "Градиент",
+            "Ванильная панорама Minecraft", "Стоковый фон Minecraft (плитка)", "Папка фонов (config/rpgmenu_backgrounds)"};
     public static final String[] PARTICLE_MODES = {"Светлячки", "Снег", "Искры", "Звёзды"};
 
     static {
@@ -34,12 +36,13 @@ public final class ThemeConfig {
     public static void resetDefaults() {
         accent = 0xFFC857; border = 0xFFFFFF; fireflyColor = 0xFFE680; panel = 0x101018;
         fillAlpha = 100; borderAlpha = 90; dim = 40; parallax = 12; fireflyCount = 40; slide = 8;
-        playerScale = 100; radius = 6; logoScale = 24;
+        playerScale = 70; radius = 6; logoScale = 24;
         bgMode = 0; particleMode = 0; slideshowSec = 12;
         fireflies = true; vignette = true; showPlayer = true; hoverSound = true; showClock = true;
         showTips = true; titleShimmer = true; showBadge = true;
         backdropEverywhere = true; playerFollowMouse = true; playerIdle = true; useCustomSkin = true; skinSlim = false;
         liquid = false;
+        createWorldFirst = true; themeVanillaButtons = true;
         title = "MINECRAFT"; subtitle = "";
     }
 
@@ -122,6 +125,9 @@ public final class ThemeConfig {
         useCustomSkin = cb(p, s, "useCustomSkin", useCustomSkin);
         skinSlim = cb(p, s, "skinSlim", skinSlim);
         liquid = cb(p, s, "liquid", liquid);
+        createWorldFirst = cb(p, s, "createWorldFirst", createWorldFirst);
+        themeVanillaButtons = cb(p, s, "themeVanillaButtons", themeVanillaButtons);
+        if (s) p.setProperty("cfgVersion", "2");
 
         title = cs(p, s, "title", title);
         subtitle = cs(p, s, "subtitle", subtitle);
@@ -136,6 +142,8 @@ public final class ThemeConfig {
                 p.load(r);
             }
             sync(p, false);
+            String ver = p.getProperty("cfgVersion");
+            if (ver == null || ver.trim().compareTo("2") < 0) playerScale = 70; // new base size of the menu character
             if ("RPG EDITION".equals(subtitle)) subtitle = ""; // old default, no longer wanted
         } catch (Exception ignored) {
         }
