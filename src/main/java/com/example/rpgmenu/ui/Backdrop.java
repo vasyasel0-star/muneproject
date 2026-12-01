@@ -60,7 +60,7 @@ public final class Backdrop {
         sources = new ArrayList<>();
         sourceIdx = 0;
         slideTimer = 0;
-        if (ThemeConfig.bgMode == 3 || ThemeConfig.bgMode == 4 || ThemeConfig.bgMode == 5) {
+        if (ThemeConfig.bgMode == 3 || ThemeConfig.bgMode == 4 || ThemeConfig.bgMode == 5 || ThemeConfig.bgMode == 7) {
             release(cur);
             release(prev);
             cur = null;
@@ -191,6 +191,8 @@ public final class Backdrop {
             panorama.render(g, w, h, 1f, dt * 20f);
         } else if (ThemeConfig.bgMode == 5) {
             Screen.renderMenuBackgroundTexture(g, Screen.MENU_BACKGROUND, 0, 0, 0f, 0f, w, h);
+        } else if (ThemeConfig.bgMode == 7) {
+            ProcBg.render(g, w, h, parX, parY);
         } else if (cur == null) {
             g.fillGradient(0, 0, w, h, 0xFF000000 | Gfx.scale(ThemeConfig.accent, 0.22f), 0xFF05060A);
         } else {

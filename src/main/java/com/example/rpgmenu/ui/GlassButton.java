@@ -25,13 +25,29 @@ public class GlassButton extends AbstractWidget {
     private boolean wasHovered;
     private long last = Util.getMillis();
 
+    /** Normal button: follows the global "button size" setting (it shrinks around the center of the box it was given). */
     public GlassButton(int x, int y, int w, int h, Component label, Runnable action) {
-        super(x, y, w, h, label);
+        this(x, y, w, h, label, action, false);
+    }
+
+    /** raw = true: exactly the given rectangle, no automatic scaling (the caller already applied the size setting). */
+    public GlassButton(int x, int y, int w, int h, Component label, Runnable action, boolean raw) {
+        super(raw ? x : fit(x, y, w, h)[0], raw ? y : fit(x, y, w, h)[1],
+                raw ? w : fit(x, y, w, h)[2], raw ? h : fit(x, y, w, h)[3], label);
         this.action = action;
+        if (!raw) this.textScale = Mth.clamp(Math.min(1f, ThemeConfig.bs()), 0.75f, 1f);
+    }
+
+    private static int[] fit(int x, int y, int w, int h) {
+        float k = Math.min(1f, ThemeConfig.bs());
+        if (k >= 0.999f) return new int[] {x, y, w, h};
+        int nw = Math.max(Math.min(w, 20), Math.round(w * k));
+        int nh = Math.max(Math.min(h, 14), Math.round(h * k));
+        return new int[] {x + (w - nw) / 2, y + (h - nh) / 2, nw, nh};
     }
 
     /** Text follows the "button size" setting (80..120 %). */
-    public GlassButton scaled() { this.textScale = Mth.clamp(ThemeConfig.buttonScale / 100f, 0.8f, 1.2f); return this; }
+    public GlassButton scaled() { this.textScale = Mth.clamp(ThemeConfig.buttonScale / 100f, 0.75f, 1.2f); return this; }
     public GlassButton slide(int px) { this.slide = px; return this; }
     public GlassButton centered() { this.centered = true; return this; }
     public GlassButton accent() { this.accentFill = true; return this; }

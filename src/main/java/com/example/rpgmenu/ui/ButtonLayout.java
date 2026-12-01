@@ -78,6 +78,68 @@ public final class ButtonLayout {
         return new int[] {x, y, w, h};
     }
 
+    // ---- user slots: a whole arrangement saved under a number (config/rpgmenu_slot<N>.properties)
+
+    private static Path slotFile(int n) {
+        return ThemeConfig.configDir().resolve("rpgmenu_slot" + n + ".properties");
+    }
+
+    public static boolean hasSlot(int n) {
+        try {
+            return Files.isRegularFile(slotFile(n));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static void saveSlot(int n, Map<String, Rect> rects, Map<String, Boolean> vis, int playerScale) {
+        try {
+            Properties p = new Properties();
+            for (Map.Entry<String, Rect> e : rects.entrySet()) {
+                Rect r = e.getValue();
+                p.setProperty(e.getKey() + ".fx", String.valueOf(r.fx()));
+                p.setProperty(e.getKey() + ".fy", String.valueOf(r.fy()));
+                p.setProperty(e.getKey() + ".w", String.valueOf(r.w()));
+                p.setProperty(e.getKey() + ".h", String.valueOf(r.h()));
+            }
+            for (Map.Entry<String, Boolean> e : vis.entrySet()) p.setProperty("vis." + e.getKey(), String.valueOf(e.getValue()));
+            p.setProperty("_playerScale", String.valueOf(playerScale));
+            Files.createDirectories(ThemeConfig.configDir());
+            try (Writer w = Files.newBufferedWriter(slotFile(n))) {
+                p.store(w, "RPG Menu layout slot " + n);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Fills rects / vis from the slot; returns the saved player scale, or -1 if the slot is empty or broken. */
+    public static int loadSlot(int n, Map<String, Rect> rects, Map<String, Boolean> vis) {
+        try {
+            Path f = slotFile(n);
+            if (!Files.isRegularFile(f)) return -1;
+            Properties p = new Properties();
+            try (Reader r = Files.newBufferedReader(f)) {
+                p.load(r);
+            }
+            for (String k : p.stringPropertyNames()) {
+                if (k.startsWith("vis.")) {
+                    vis.put(k.substring(4), Boolean.parseBoolean(p.getProperty(k)));
+                    continue;
+                }
+                if (!k.endsWith(".fx")) continue;
+                String id = k.substring(0, k.length() - 3);
+                try {
+                    rects.put(id, new Rect(Float.parseFloat(p.getProperty(id + ".fx")), Float.parseFloat(p.getProperty(id + ".fy")),
+                            Integer.parseInt(p.getProperty(id + ".w")), Integer.parseInt(p.getProperty(id + ".h"))));
+                } catch (Exception ignored) {
+                }
+            }
+            return Integer.parseInt(p.getProperty("_playerScale", "70").trim());
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     public static void load() {
         MAP.clear();
         VIS.clear();

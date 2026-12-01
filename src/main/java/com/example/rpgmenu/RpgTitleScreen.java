@@ -55,7 +55,8 @@ public class RpgTitleScreen extends Screen {
             "Совет: положи rpgmenu_skin.png в папку config — персонаж получит этот скин.",
             "Совет: при создании мира кнопка «Доп. настройки» открывает правила игры.",
             "Совет: Mods → RPG Menu → Config открывает настройки темы.",
-            "Совет: темы «Минимализм» и «Жидкое стекло» — в настройках темы → «Цвета».",
+            "Совет: в настройках темы есть готовые темы: Киберпанк, Синтвейв, Матрица, Nord, Аврора и другие.",
+            "Совет: «Конструктор меню» даёт 8 готовых макетов, откат, выравнивание и три слота.",
             "Совет: свой фон — файл rpgmenu_bg.png в папке config.",
             "Совет: ПКМ по параметру-выбору листает значения назад.",
             "Совет: F2 делает скриншот — он станет новым фоном меню.",
@@ -170,7 +171,8 @@ public class RpgTitleScreen extends Screen {
         y += stepBtn;
         l.add(new Slot("options", "Настройки", 0, left, y, bw, hBtn, null));
 
-        int s = 24, gap = 6, ry = height - 16 - s;
+        float ik = Math.min(1f, bs);
+        int s = Math.max(16, Math.round(24 * ik)), tw = Math.max(32, Math.round(44 * ik)), gap = 6, ry = height - 16 - s;
         int rx = width - 16 - s;
         l.add(new Slot("exit", "X", 3, rx, ry, s, s, "Выход из игры"));
         rx -= s + gap;
@@ -179,8 +181,8 @@ public class RpgTitleScreen extends Screen {
         l.add(new Slot("access", "Ac", 2, rx, ry, s, s, "Специальные возможности"));
         rx -= s + gap;
         l.add(new Slot("lang", "Lg", 2, rx, ry, s, s, "Язык"));
-        rx -= 44 + gap;
-        l.add(new Slot("theme", "Тема", 4, rx, ry, 44, s, "Настройки RPG Menu: цвета, фон, игрок"));
+        rx -= tw + gap;
+        l.add(new Slot("theme", "Тема", 4, rx, ry, tw, s, "Настройки RPG Menu: цвета, фон, игрок"));
         // movable decorations: logo, version badge, clock
         Font f2 = Minecraft.getInstance().font;
         float lg = ThemeConfig.logoScale / 10f;
@@ -236,7 +238,7 @@ public class RpgTitleScreen extends Screen {
                 continue;
             }
             if (!ButtonLayout.visible(s.id(), !isOptional(s.id()))) continue;
-            GlassButton b = new GlassButton(s.x(), s.y(), s.w(), s.h(), Component.literal(s.label()), action(s.id()));
+            GlassButton b = new GlassButton(s.x(), s.y(), s.w(), s.h(), Component.literal(s.label()), action(s.id()), true);
             switch (s.kind()) {
                 case 0 -> b.scaled();
                 case 1 -> b.accent().scaled();

@@ -14,7 +14,7 @@ public final class ThemeConfig {
     public static int accent, border, fireflyColor, panel;
     // numbers
     public static int fillAlpha, borderAlpha, dim, parallax, fireflyCount, slide, playerScale, radius, logoScale, buttonScale;
-    public static int bgMode, particleMode, slideshowSec, buttonStyle;
+    public static int bgMode, particleMode, slideshowSec, buttonStyle, procStyle;
     // flags
     public static boolean fireflies, vignette, showPlayer, hoverSound, showClock, showTips, titleShimmer, showBadge;
     public static boolean createWorldFirst, themeVanillaButtons;
@@ -23,8 +23,11 @@ public final class ThemeConfig {
     public static String title, subtitle;
 
     public static final String[] BG_MODES = {"Последний скриншот", "Слайдшоу скриншотов", "Свой фон (config/rpgmenu_bg.png)", "Градиент",
-            "Ванильная панорама Minecraft", "Стоковый фон Minecraft (плитка)", "Папка фонов (config/rpgmenu_backgrounds)"};
-    public static final String[] PARTICLE_MODES = {"Светлячки", "Снег", "Искры", "Звёзды"};
+            "Ванильная панорама Minecraft", "Стоковый фон Minecraft (плитка)", "Папка фонов (config/rpgmenu_backgrounds)",
+            "Анимированный фон темы"};
+    /** Procedural backgrounds, see ProcBg. 0 = none (plain gradient). */
+    public static final String[] PROC_STYLES = {"Градиент", "Синтвейв", "Неоновый город", "Северное сияние", "Чертёж", "Мягкие пятна"};
+    public static final String[] PARTICLE_MODES = {"Светлячки", "Снег", "Искры", "Звёзды", "Матричный дождь", "Лепестки"};
 
     static {
         resetDefaults();
@@ -37,13 +40,18 @@ public final class ThemeConfig {
         accent = 0xFFC857; border = 0xFFFFFF; fireflyColor = 0xFFE680; panel = 0x101018;
         fillAlpha = 100; borderAlpha = 90; dim = 40; parallax = 12; fireflyCount = 40; slide = 8;
         playerScale = 70; radius = 10; logoScale = 24; buttonScale = 100;
-        bgMode = 0; particleMode = 0; slideshowSec = 12; buttonStyle = 0;
+        bgMode = 0; particleMode = 0; slideshowSec = 12; buttonStyle = 0; procStyle = 0;
         fireflies = true; vignette = true; showPlayer = true; hoverSound = true; showClock = true;
         showTips = true; titleShimmer = true; showBadge = true;
         backdropEverywhere = true; playerFollowMouse = true; playerIdle = true; useCustomSkin = true; skinSlim = false;
         liquid = false;
         createWorldFirst = true; themeVanillaButtons = true;
         title = "MINECRAFT"; subtitle = "";
+    }
+
+    /** Global button size factor 0.6..1.2 (setting "Размер кнопок"). */
+    public static float bs() {
+        return Math.max(0.6f, Math.min(1.2f, buttonScale / 100f));
     }
 
     public static int accentArgb() {
@@ -107,11 +115,12 @@ public final class ThemeConfig {
         playerScale = clamp(ci(p, s, "playerScale", playerScale), 30, 250);
         radius = clamp(ci(p, s, "radius", radius), 0, 24);
         logoScale = clamp(ci(p, s, "logoScale", logoScale), 8, 60);
-        buttonScale = clamp(ci(p, s, "buttonScale", buttonScale), 80, 120);
+        buttonScale = clamp(ci(p, s, "buttonScale", buttonScale), 60, 120);
         bgMode = clamp(ci(p, s, "bgMode", bgMode), 0, BG_MODES.length - 1);
         particleMode = clamp(ci(p, s, "particleMode", particleMode), 0, PARTICLE_MODES.length - 1);
         slideshowSec = clamp(ci(p, s, "slideshowSec", slideshowSec), 3, 120);
         buttonStyle = clamp(ci(p, s, "buttonStyle", buttonStyle), 0, ButtonStyles.NAMES.length - 1);
+        procStyle = clamp(ci(p, s, "procStyle", procStyle), 0, PROC_STYLES.length - 1);
 
         fireflies = cb(p, s, "particles", fireflies);
         vignette = cb(p, s, "vignette", vignette);
