@@ -22,6 +22,9 @@ public class GlassButton extends AbstractWidget {
     private String subtitle;
     private float textScale = 1f;
     private float hover;
+    private int styleId = -1;
+    private int order = -1; // >= 0: plays the entrance animation, order = position in the cascade
+    private final long born = Util.getMillis();
     private boolean wasHovered;
     private long last = Util.getMillis();
 
@@ -51,6 +54,10 @@ public class GlassButton extends AbstractWidget {
     public GlassButton slide(int px) { this.slide = px; return this; }
     public GlassButton centered() { this.centered = true; return this; }
     public GlassButton accent() { this.accentFill = true; return this; }
+    /** Own look of this button (index in ButtonStyles.NAMES), -1 = global style. */
+    public GlassButton style(int id) { this.styleId = id; return this; }
+    /** Entrance animation (see ThemeConfig.animStyle); i = order for the cascade delay. */
+    public GlassButton enter(int i) { this.order = i; return this; }
     public GlassButton danger(int rgb) { this.danger = rgb; return this; }
     public GlassButton tip(Component c) { setTooltip(Tooltip.create(c)); return this; }
     public void setSubtitle(String s) { this.subtitle = s; }
@@ -75,10 +82,46 @@ public class GlassButton extends AbstractWidget {
         hover = Mth.clamp(hover + (h ? 1 : -1) * dt * 6f, 0f, 1f);
         float e = Gfx.outCubic(hover);
 
-        int sl = slide < 0 ? ThemeConfig.slide : slide;
+        // entrance animation
+        float p = 1f;
+        int as = ThemeConfig.animStyle;
+        if (order >= 0 && as > 0) {
+            long t = now - born - (long) order * (as == 2 ? 70 : 35);
+            if (t <= 0) return;
+            p = Mth.clamp(t / (as == 5 ? 650f : 420f), 0f, 1f);
+        }
+        float ep = as == 5 ? Gfx.outBack(p) : Gfx.outCubic(p);
+        boolean clip = order >= 0 && as == 3 && p < 1f;
+        g.pose().pushPose();
+        if (p < 1f && order >= 0) {
+            if (as == 1 || as == 2 || as == 5) {
+                g.pose().translate(-(1f - ep) * (getWidth() + 30), 0, 0);
+            } else if (as == 4) {
+                float sc = 0.6f + 0.4f * ep;
+                g.pose().translate(getX() + getWidth() / 2f, getY() + getHeight() / 2f, 0);
+                g.pose().scale(sc, sc, 1f);
+                g.pose().translate(-(getX() + getWidth() / 2f), -(getY() + getHeight() / 2f), 0);
+            }
+        }
+        if (clip) g.enableScissor(getX() - 4, getY() - 4, getX() + Math.max(1, Math.round((getWidth() + 8) * ep)), getY() + getHeight() + 4);
+
+        int ha = ThemeConfig.hoverAnim;
+        int sl = (ha != 0) ? 0 : (slide < 0 ? ThemeConfig.slide : slide);
         int ox = getX() + Math.round(sl * e);
         int w = getWidth(), ht = getHeight();
-        ButtonStyles.draw(g, ox, getY(), w, ht, e, active, accentFill, danger);
+        if (ha == 1 && e > 0f) { // grow around the center
+            float k = 1f + 0.05f * e;
+            g.pose().translate(getX() + w / 2f, getY() + ht / 2f, 0);
+            g.pose().scale(k, k, 1f);
+            g.pose().translate(-(getX() + w / 2f), -(getY() + ht / 2f), 0);
+        }
+        ButtonStyles.draw(g, ox, getY(), w, ht, e, active, accentFill, danger, styleId);
+        if (ha == 2 && e > 0f && active) { // soft glow ring
+            int rr = Math.min(ThemeConfig.radius, ht / 2);
+            int ac = ThemeConfig.accent & 0xFFFFFF;
+            Gfx.roundOutline(g, ox - 1, getY() - 1, w + 2, ht + 2, rr + 1, (Math.round(0x70 * e) << 24) | ac);
+            Gfx.roundOutline(g, ox - 3, getY() - 3, w + 6, ht + 6, rr + 3, (Math.round(0x28 * e) << 24) | ac);
+        }
 
         Font font = Minecraft.getInstance().font;
         int textColor = !active ? 0xFF888888 : (accentFill && e > 0.5f ? 0xFF1A1A1A : 0xFFFFFFFF);
@@ -101,6 +144,8 @@ public class GlassButton extends AbstractWidget {
             g.pose().scale(ts, ts, 1f);
             g.drawString(font, getMessage(), 0, 0, textColor, false);
         }
+        g.pose().popPose();
+        if (clip) g.disableScissor();
         g.pose().popPose();
     }
 

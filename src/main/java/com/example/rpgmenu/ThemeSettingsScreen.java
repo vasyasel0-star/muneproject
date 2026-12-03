@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 
 /** In-game settings for RPG Menu: colors, menu, background/effects, player. Changes apply live. */
 public class ThemeSettingsScreen extends Screen {
-    private static final String[] TABS = {"Тема", "Меню", "Фон", "Игрок", "Статистика"};
+    private static final String[] TABS = {"Тема", "Меню", "Фон", "Игрок", "Статистика", "Анимации", "Чат"};
     private static int page = 0;
     private static int presetIdx = 0;
 
@@ -30,6 +30,12 @@ public class ThemeSettingsScreen extends Screen {
     public ThemeSettingsScreen(Screen parent) {
         super(Component.literal("Настройки RPG Menu"));
         this.parent = parent;
+    }
+
+    /** Opens the settings straight on the "Чат" tab. */
+    public static Screen forChat(Screen parent) {
+        page = 6;
+        return new ThemeSettingsScreen(parent);
     }
 
     @Override
@@ -167,6 +173,36 @@ public class ThemeSettingsScreen extends Screen {
                 list.add(OptionList.choice("Стиль достижений", () -> net.minecraft.client.resources.language.I18n.get("chronicle.style." + com.chronicle.Theme.STYLE_KEYS[com.chronicle.Theme.cfg().advStyle]),
                         d -> com.chronicle.Theme.cycle(2, d)));
                 list.add(OptionList.choice("Масштаб окна", () -> com.chronicle.Theme.cfg().uiScale + " %", d -> com.chronicle.Theme.cycle(3, d)));
+            }
+            case 5 -> {
+                list.add(OptionList.header("Появление кнопок"));
+                list.add(OptionList.choice("Анимация появления", () -> ThemeConfig.ANIM_STYLES[ThemeConfig.animStyle],
+                        d -> ThemeConfig.animStyle = Math.floorMod(ThemeConfig.animStyle + d, ThemeConfig.ANIM_STYLES.length))
+                        .hint("Как кнопки появляются при открытии меню. Откройте главное меню, чтобы увидеть"));
+                list.add(OptionList.header("Наведение"));
+                list.add(OptionList.choice("Анимация наведения", () -> ThemeConfig.HOVER_ANIMS[ThemeConfig.hoverAnim],
+                        d -> ThemeConfig.hoverAnim = Math.floorMod(ThemeConfig.hoverAnim + d, ThemeConfig.HOVER_ANIMS.length))
+                        .hint("Сдвиг, плавное увеличение, свечение или без анимации"));
+                list.add(OptionList.slider("Сдвиг при наведении", 0, 24, () -> ThemeConfig.slide, v -> ThemeConfig.slide = v, " px")
+                        .hint("Работает при анимации «Сдвиг»"));
+                list.add(OptionList.toggle("Звук при наведении", () -> ThemeConfig.hoverSound, v -> ThemeConfig.hoverSound = v));
+                list.add(OptionList.toggle("Переливание логотипа", () -> ThemeConfig.titleShimmer, v -> ThemeConfig.titleShimmer = v));
+            }
+            case 6 -> {
+                list.add(OptionList.header("Чат"));
+                list.add(OptionList.toggle("Свой чат (вместо ванильного)", () -> ThemeConfig.chatCustom, v -> ThemeConfig.chatCustom = v)
+                        .hint("Свой вывод сообщений: повторы сжимаются в (x3), прокрутка, фильтр, Ctrl+клик копирует сообщение"));
+                list.add(OptionList.slider("Ширина чата", 25, 80, () -> ThemeConfig.chatWidth, v -> ThemeConfig.chatWidth = v, " %"));
+                list.add(OptionList.slider("Строк на экране", 4, 25, () -> ThemeConfig.chatLines, v -> ThemeConfig.chatLines = v, ""));
+                list.add(OptionList.choice("Фон чата", () -> ThemeConfig.CHAT_BGS[ThemeConfig.chatBg],
+                        d -> ThemeConfig.chatBg = Math.floorMod(ThemeConfig.chatBg + d, ThemeConfig.CHAT_BGS.length))
+                        .hint("Минимализм: тонкий фон или совсем без фона. Применяется только к чату"));
+                list.add(OptionList.toggle("Время у сообщений", () -> ThemeConfig.chatTime, v -> ThemeConfig.chatTime = v));
+                list.add(OptionList.toggle("Подсветка упоминаний ника + звук", () -> ThemeConfig.chatMention, v -> ThemeConfig.chatMention = v)
+                        .hint("Если в сообщении есть ваш ник — метка @ и тихий звук"));
+                list.add(OptionList.toggle("Рамка ввода и счётчик символов", () -> ThemeConfig.chatFrame, v -> ThemeConfig.chatFrame = v)
+                        .hint("Рамка цвета темы вокруг строки ввода, счётчик x/256 и кнопки «Очистить» и «Чат»"));
+                list.add(OptionList.toggle("Скрывать вход и выход игроков", () -> ThemeConfig.chatHideJoin, v -> ThemeConfig.chatHideJoin = v));
             }
             default -> {
                 list.add(OptionList.header("Персонаж"));

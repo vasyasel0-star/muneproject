@@ -10,6 +10,12 @@ import net.minecraft.resources.ResourceLocation;
 public final class Gfx {
     private Gfx() {}
 
+    /** Ease with a small overshoot (spring-like). */
+    public static float outBack(float t) {
+        float c1 = 1.4f, c3 = c1 + 1f, u = t - 1f;
+        return 1f + c3 * u * u * u + c1 * u * u;
+    }
+
     public static float outCubic(float t) {
         float f = 1f - t;
         return 1f - f * f * f;

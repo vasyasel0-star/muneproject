@@ -36,7 +36,8 @@ public class LayoutEditorScreen extends Screen {
     private static final String[] TAB_NAMES = {"Макеты", "Элементы", "Свойства"};
     private static final String[][] GROUPS = {
             {"Меню", "continue", "single", "multi", "mods", "options"},
-            {"Быстрые кнопки (по умолчанию скрыты)", "create", "screens", "modsdir", "cfgdir"},
+            {"Быстрые кнопки (по умолчанию скрыты)", "create", "screens", "modsdir", "cfgdir", "packs", "saves", "logs", "video"},
+            {"Виджеты (по умолчанию скрыты)", "fps", "ram"},
             {"Значки внизу", "theme", "lang", "access", "dir", "exit"},
             {"Оформление и сцена", "logo", "badge", "clock", "player"}};
 
@@ -44,7 +45,7 @@ public class LayoutEditorScreen extends Screen {
     private static final int D_NONE = 0, D_MOVE = 1, D_RESIZE = 2, D_MARQUEE = 3, D_UI = 4;
 
     // remembered between openings
-    private static boolean gridOn = false, panelOn = true;
+    private static boolean gridOn = false, panelOn = true, tbOn = true, tbBottom = false;
     private static int tab = 0;
 
     @FunctionalInterface
@@ -54,7 +55,7 @@ public class LayoutEditorScreen extends Screen {
 
     private record Hit(int x, int y, int w, int h, int cy0, int cy1, Act press, Act drag, String tip) {}
 
-    private record Snap(Map<String, int[]> rects, Map<String, Boolean> vis) {}
+    private record Snap(Map<String, int[]> rects, Map<String, Boolean> vis, Map<String, Integer> styles) {}
 
     private final Screen parent;
     private final Minecraft mc = Minecraft.getInstance();
@@ -63,6 +64,7 @@ public class LayoutEditorScreen extends Screen {
     private final Map<String, int[]> cur = new LinkedHashMap<>();
     private final Map<String, RpgTitleScreen.Slot> slotById = new LinkedHashMap<>();
     private final Map<String, Boolean> vis = new LinkedHashMap<>();
+    private final Map<String, Integer> styles = new LinkedHashMap<>(); // own button style per id (-1 = global)
     private final Set<String> sel = new LinkedHashSet<>();
     private String primary;
     private String hoverId, hoverNext;
@@ -295,7 +297,7 @@ public class LayoutEditorScreen extends Screen {
     private Snap snap() {
         Map<String, int[]> r = new LinkedHashMap<>();
         for (Map.Entry<String, int[]> e : cur.entrySet()) r.put(e.getKey(), e.getValue().clone());
-        return new Snap(r, new LinkedHashMap<>(vis));
+        return new Snap(r, new LinkedHashMap<>(vis), new LinkedHashMap<>(styles));
     }
 
     private void pushUndo() {
@@ -309,6 +311,8 @@ public class LayoutEditorScreen extends Screen {
         for (Map.Entry<String, int[]> e : s.rects().entrySet()) cur.put(e.getKey(), e.getValue().clone());
         vis.clear();
         vis.putAll(s.vis());
+        styles.clear();
+        styles.putAll(s.styles());
         sel.removeIf(id -> !isVis(id));
         if (primary != null && !sel.contains(primary)) primary = sel.isEmpty() ? null : sel.iterator().next();
     }
@@ -363,6 +367,7 @@ public class LayoutEditorScreen extends Screen {
             }
             cur.put(d.id(), r);
             if (first) vis.put(d.id(), d.id().equals("player") ? ThemeConfig.showPlayer : ButtonLayout.visible(d.id(), defVis(d.id())));
+            if (first && ButtonLayout.style(d.id()) >= 0) styles.put(d.id(), ButtonLayout.style(d.id()));
         }
         lastW = width;
         lastH = height;
@@ -376,8 +381,16 @@ public class LayoutEditorScreen extends Screen {
             cur.put(d.id(), new int[] {d.x(), d.y(), d.w(), d.h()});
             vis.put(d.id(), defVis(d.id()));
         }
+        styles.clear();
         sel.clear();
         primary = null;
+    }
+
+    /** Back to the standard look of the whole menu: standard layout, no own styles, global style = glass. */
+    private void resetStandard() {
+        resetAll();
+        ThemeConfig.buttonStyle = 0;
+        themeTouched = true;
     }
 
     private void resetSelected() {
@@ -386,6 +399,36 @@ public class LayoutEditorScreen extends Screen {
         for (String id : sel) {
             RpgTitleScreen.Slot d = slotById.get(id);
             if (d != null) cur.put(id, new int[] {d.x(), d.y(), d.w(), d.h()});
+            styles.remove(id);
+        }
+    }
+
+    private boolean isButton(String id) {
+        RpgTitleScreen.Slot d = slotById.get(id);
+        return d != null && d.kind() < 5;
+    }
+
+    /** Next / previous own style (-1 = global) for every selected button. */
+    private void cycleStyle(int d) {
+        if (primary == null) return;
+        pushUndo();
+        int n = ButtonStyles.NAMES.length + 1;
+        int next = Math.floorMod(styles.getOrDefault(primary, -1) + 1 + d, n) - 1;
+        for (String id : selList()) {
+            if (!isButton(id)) continue;
+            if (next < 0) styles.remove(id);
+            else styles.put(id, next);
+        }
+    }
+
+    private void styleToAll() {
+        if (primary == null) return;
+        pushUndo();
+        int st = styles.getOrDefault(primary, -1);
+        for (String id : cur.keySet()) {
+            if (!isButton(id)) continue;
+            if (st < 0) styles.remove(id);
+            else styles.put(id, st);
         }
     }
 
@@ -407,6 +450,7 @@ public class LayoutEditorScreen extends Screen {
                 ThemeConfig.logoScale = Mth.clamp(Math.round(r[3] / 9f * 10f), 8, 60);
             }
             ButtonLayout.setVisible(d.id(), isVis(d.id()), defVis(d.id()));
+            ButtonLayout.setStyle(d.id(), styles.getOrDefault(d.id(), -1));
             if (r == null || (r[0] == d.x() && r[1] == d.y() && r[2] == d.w() && r[3] == d.h())) {
                 ButtonLayout.remove(d.id());
             } else {
@@ -671,11 +715,12 @@ public class LayoutEditorScreen extends Screen {
             }
         }
         String bottom = !tipText.isEmpty() ? tipText
-                : "Shift+клик и рамка — несколько · Ctrl+Z/Y — шаг назад/вперёд · G — сетка · Tab — панель · Alt — без прилипания";
+                : "Shift+клик и рамка — несколько · Ctrl+Z/Y — откат · G — сетка · Tab — панель · T — верхнее меню · Alt — без прилипания";
         int bw = font.width(bottom) + 12;
         int bx = Math.max(4, (width - (panelOn ? PW + 6 : 0) - bw) / 2);
-        g.fill(bx, height - 15, bx + bw, height - 3, 0xAA000000);
-        g.drawString(font, bottom, bx + 6, height - 13, 0xFFCCCCCC, false);
+        int hy = tbOn && tbBottom ? height - TB_H - 3 : height - 3;
+        g.fill(bx, hy - 12, bx + bw, hy, 0xAA000000);
+        g.drawString(font, bottom, bx + 6, hy - 10, 0xFFCCCCCC, false);
     }
 
     private List<String> drawOrder() {
@@ -687,8 +732,14 @@ public class LayoutEditorScreen extends Screen {
     }
 
     private void drawToolbar(GuiGraphics g, Font font, int mx, int my) {
-        g.fillGradient(0, 0, width, TB_H, 0xCC000000, 0x00000000);
-        int x = 8, y = 4;
+        int oy = tbBottom ? height - TB_H : 0;
+        if (!tbOn) { // свёрнуто: одна маленькая кнопка, остальное место свободно
+            uiButton(g, mx, my, 8, oy + (tbBottom ? TB_H - 24 : 4), 70, 20, "Меню", true, 0, true, 0, height, "Показать панель инструментов (T)", () -> tbOn = true);
+            return;
+        }
+        if (tbBottom) g.fillGradient(0, oy, width, height, 0x00000000, 0xCC000000);
+        else g.fillGradient(0, 0, width, TB_H, 0xCC000000, 0x00000000);
+        int x = 8, y = oy + 4;
         uiButton(g, mx, my, x, y, 64, 20, "Готово", true, 0, true, 0, height, "Сохранить раскладку и выйти", this::saveAndClose);
         x += 70;
         uiButton(g, mx, my, x, y, 56, 20, "Отмена", false, 0, true, 0, height, "Выйти без сохранения (Esc)", this::onClose);
@@ -699,13 +750,17 @@ public class LayoutEditorScreen extends Screen {
         x += 60;
         uiButton(g, mx, my, x, y, 50, 20, "Сетка", gridOn, 0, true, 0, height, "Сетка 8 px и прилипание к ней (G)", () -> gridOn = !gridOn);
         x += 56;
-        uiButton(g, mx, my, x, y, 62, 20, "Сбросить", false, 0xE03030, true, 0, height, "Вернуть стандартное расположение всего", this::resetAll);
+        uiButton(g, mx, my, x, y, 62, 20, "Сбросить", false, 0xE03030, true, 0, height, "Вернуть стандартное расположение, стили кнопок и стиль «Стекло»", this::resetStandard);
+        x += 68;
+        uiButton(g, mx, my, x, y, 56, 20, tbBottom ? "Вверх" : "Вниз", false, 0, true, 0, height, "Перенести панель инструментов вверх или вниз", () -> tbBottom = !tbBottom);
+        x += 62;
+        uiButton(g, mx, my, x, y, 62, 20, "Свернуть", false, 0, true, 0, height, "Спрятать панель, чтобы она не мешала (T)", () -> tbOn = false);
         int px = width - 72 - (panelOn ? 0 : 0);
         uiButton(g, mx, my, px, y, 64, 20, panelOn ? "Панель ›" : "‹ Панель", false, 0, true, 0, height, "Показать или скрыть панель (Tab)", () -> panelOn = !panelOn);
 
         // второй ряд: выравнивание
         int n = selList().size();
-        int ix = 8, iy = 28, iw = 22, ih = 18;
+        int ix = 8, iy = oy + 28, iw = 22, ih = 18;
         String[] tips = {"Выровнять по левому краю", "Выровнять по центру", "Выровнять по правому краю", "Выровнять по верхнему краю",
                 "Выровнять по середине", "Выровнять по нижнему краю", "Равные интервалы по горизонтали (от 3 элементов)", "Равные интервалы по вертикали (от 3 элементов)"};
         for (int i = 0; i < 8; i++) {
@@ -740,7 +795,7 @@ public class LayoutEditorScreen extends Screen {
     }
 
     private void drawPanel(GuiGraphics g, Font font, int mx, int my) {
-        int px = panelX(), py = TB_H, pw = PW, ph = height - TB_H - 18;
+        int px = panelX(), py = panelY(), pw = PW, ph = panelH();
         int rad = Math.min(ThemeConfig.radius, 10);
         Gfx.roundRect(g, px, py, pw, ph, rad, 0xE6000000 | (Gfx.scale(ThemeConfig.panel, 0.7f) & 0xFFFFFF));
         Gfx.roundOutline(g, px, py, pw, ph, rad, (Mth.clamp(ThemeConfig.borderAlpha, 40, 255) << 24) | ThemeConfig.border);
@@ -830,7 +885,25 @@ public class LayoutEditorScreen extends Screen {
         }
         cy += 4;
         g.drawString(font, "Слоты хранятся в config/rpgmenu_slotN", ix + 2, cy, 0xFF777777, false);
-        cy += 12;
+        cy += 16;
+
+        uiHeader(g, "Стиль всех кнопок", ix, iw);
+        int sw2 = (iw - 4) / 2;
+        for (int i = 0; i < ButtonStyles.NAMES.length; i++) {
+            final int si = i;
+            uiButton(g, mx, my, ix + (i % 2) * (sw2 + 4), cy + (i / 2) * 22, sw2, 20, ButtonStyles.NAMES[i], ThemeConfig.buttonStyle == i, 0, true, top, bot,
+                    "Общий стиль кнопок: " + ButtonStyles.NAMES[i], () -> {
+                        ThemeConfig.buttonStyle = si;
+                        themeTouched = true;
+                    });
+        }
+        cy += ((ButtonStyles.NAMES.length + 1) / 2) * 22 + 4;
+        uiButton(g, mx, my, ix, cy, iw, 18, "Свои стили кнопок: сбросить", false, 0xE03030, !styles.isEmpty(), top, bot,
+                "Убрать индивидуальные стили, все кнопки снова общего стиля", () -> {
+                    pushUndo();
+                    styles.clear();
+                });
+        cy += 22;
     }
 
     private void tabElements(GuiGraphics g, Font font, int mx, int my, int ix, int iw, int top, int bot) {
@@ -918,6 +991,19 @@ public class LayoutEditorScreen extends Screen {
             uiButton(g, mx, my, ix + bw2 + 6, cy, bw2, 18, "Та же высота", false, 0, true, top, bot, "Высота всех выбранных = высоте главного", () -> equalize(false));
             cy += 22;
         }
+        if (isButton(id)) {
+            uiHeader(g, "Стиль кнопки", ix, iw);
+            int cs = styles.getOrDefault(id, -1);
+            String nm = cs < 0 ? "Общий: " + ButtonStyles.NAMES[ThemeConfig.buttonStyle] : ButtonStyles.NAMES[cs];
+            uiButton(g, mx, my, ix, cy, 20, 18, "<", false, 0, true, top, bot, "Предыдущий стиль", () -> cycleStyle(-1));
+            Gfx.roundRect(g, ix + 22, cy, iw - 44, 18, 4, 0x33FFFFFF);
+            String nm2 = font.plainSubstrByWidth(nm, iw - 52);
+            g.drawString(font, nm2, ix + 22 + (iw - 44 - font.width(nm2)) / 2, cy + 5, cs < 0 ? 0xFFAAAAAA : ThemeConfig.accentArgb(), false);
+            uiButton(g, mx, my, ix + iw - 20, cy, 20, 18, ">", false, 0, true, top, bot, "Следующий стиль", () -> cycleStyle(1));
+            cy += 22;
+            uiButton(g, mx, my, ix, cy, iw, 18, "Этот стиль — всем кнопкам", false, 0, true, top, bot, "Применить стиль выбранной кнопки ко всем кнопкам меню", this::styleToAll);
+            cy += 22;
+        }
         if (locked && !deco) {
             g.drawString(font, "Логотип: размер задаёт высота.", ix + 2, cy + 2, 0xFF777777, false);
             cy += 12;
@@ -992,6 +1078,12 @@ public class LayoutEditorScreen extends Screen {
             } else if (kind == 7) {
                 Gfx.roundRect(g, r[0], r[1], r[2], r[3], ThemeConfig.radius, 0x66000000);
                 g.drawString(font, RpgTitleScreen.badgeText(), r[0] + 8, r[1] + 5, 0xFFFFFFFF, false);
+            } else if (kind == 9) {
+                g.drawString(font, RpgTitleScreen.fpsText(60), r[0], r[1], 0xFFFFFFFF, true);
+            } else if (kind == 10) {
+                g.drawString(font, RpgTitleScreen.ramText(), r[0], r[1], 0xFFFFFFFF, true);
+                g.fill(r[0], r[1] + 10, r[0] + r[2], r[1] + 11, 0x44FFFFFF);
+                g.fill(r[0], r[1] + 10, r[0] + r[2] / 2, r[1] + 11, acc);
             } else {
                 g.drawString(font, RpgTitleScreen.clockText(), r[0], r[1], acc, true);
             }
@@ -1006,7 +1098,7 @@ public class LayoutEditorScreen extends Screen {
             Gfx.roundRect(g, cx - hd / 2, r[1] + 4, hd, hd, Math.max(1, hd / 4), 0x55FFFFFF);
             Gfx.roundRect(g, r[0] + 3, r[1] + hd + 8, r[2] - 6, Math.max(2, r[3] - hd - 14), Math.max(1, r[2] / 8), 0x33FFFFFF);
         } else {
-            ButtonStyles.draw(g, r[0], r[1], r[2], r[3], (hov || flash) ? 1f : 0f, true, kind == 1 || kind == 4, kind == 3 ? 0xE03030 : 0);
+            ButtonStyles.draw(g, r[0], r[1], r[2], r[3], (hov || flash) ? 1f : 0f, true, kind == 1 || kind == 4, kind == 3 ? 0xE03030 : 0, styles.getOrDefault(id, -1));
             if (selected) Gfx.roundOutline(g, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, rad, 0xFFFFFFFF);
             else if (flash) Gfx.roundOutline(g, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, rad, acc);
         }
@@ -1025,9 +1117,17 @@ public class LayoutEditorScreen extends Screen {
         g.fill(r[0] + r[2] - 5, r[1] + r[3] - 5, r[0] + r[2] - 3, r[1] + r[3] - 3, acc);
     }
 
+    /** Only the panel blocks the canvas; empty parts of the toolbar are click-through. */
     private boolean overUi(double mx, double my) {
-        if (my < TB_H) return true;
-        return panelOn && inside(mx, my, panelX(), TB_H, PW, height - TB_H - 18);
+        return panelOn && inside(mx, my, panelX(), panelY(), PW, panelH());
+    }
+
+    private int panelY() {
+        return tbOn && !tbBottom ? TB_H : 4;
+    }
+
+    private int panelH() {
+        return height - panelY() - (tbOn && tbBottom ? TB_H : 0) - 18;
     }
 
     // ================================================================= input
@@ -1253,6 +1353,10 @@ public class LayoutEditorScreen extends Screen {
             panelOn = !panelOn;
             return true;
         }
+        if (key == GLFW.GLFW_KEY_T) {
+            tbOn = !tbOn;
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_G) {
             gridOn = !gridOn;
             return true;
@@ -1292,7 +1396,7 @@ public class LayoutEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-        if (panelOn && inside(mx, my, panelX(), TB_H, PW, height - TB_H - 18)) {
+        if (panelOn && inside(mx, my, panelX(), panelY(), PW, panelH())) {
             scroll = Mth.clamp(scroll - (float) sy * 18f, 0, maxScroll);
             return true;
         }

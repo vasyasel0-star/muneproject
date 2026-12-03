@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 /** All button looks in one place. Used by GlassButton, skinned vanilla buttons and the layout editor. */
 public final class ButtonStyles {
     public static final String[] NAMES = {"Стекло", "Классика Minecraft", "Bedrock", "Плоский", "Контур", "Неон",
-            "Ретро-тень", "Жидкое стекло", "Капсула", "Тёмный металл"};
+            "Ретро-тень", "Жидкое стекло", "Капсула", "Тёмный металл", "Градиент", "Пиксели", "Подчёркивание"};
 
     private ButtonStyles() {}
 
@@ -15,12 +15,17 @@ public final class ButtonStyles {
 
     /** e = hover amount 0..1. danger = rgb of a red button (0 = none). */
     public static void draw(GuiGraphics g, int x, int y, int w, int h, float e, boolean active, boolean accentFill, int danger) {
+        draw(g, x, y, w, h, e, active, accentFill, danger, -1);
+    }
+
+    /** styleOverride: -1 = global style from the theme, otherwise the index in NAMES. */
+    public static void draw(GuiGraphics g, int x, int y, int w, int h, float e, boolean active, boolean accentFill, int danger, int styleOverride) {
         int acc = ThemeConfig.accent, panel = ThemeConfig.panel;
         int baseA = Math.max(0, Math.min(255, ThemeConfig.fillAlpha));
         int idleBorder = (Math.max(0, Math.min(255, ThemeConfig.borderAlpha)) << 24) | ThemeConfig.border;
         int tint = danger != 0 ? danger : accentFill ? acc : 0;
         int r = ThemeConfig.radius;
-        int style = ThemeConfig.buttonStyle;
+        int style = styleOverride >= 0 && styleOverride < NAMES.length ? styleOverride : ThemeConfig.buttonStyle;
         int borderTarget = 0xFF000000 | (danger != 0 ? danger : acc);
 
         switch (style) {
@@ -82,6 +87,30 @@ public final class ButtonStyles {
                 Gfx.roundRect(g, x, y, w, h, rr, c);
                 Gfx.roundOutline(g, x, y, w, h, rr, active ? Gfx.lerpColor(0xFF3A3E48, 0xFF000000 | acc, e) : 0xFF2A2C30);
                 if (active) g.fill(x + rr, y + h - 2, x + w - rr, y + h - 1, a(Math.round(0x60 + 0x9F * e), acc));
+            }
+            case 10 -> { // vertical gradient
+                int top = tint != 0 ? 0xFF000000 | Gfx.scale(tint, 0.95f) : 0xFF000000 | Gfx.brighten(panel, Math.round(34 + 20 * e));
+                int bot = tint != 0 ? 0xFF000000 | Gfx.scale(tint, 0.55f) : 0xFF000000 | Gfx.scale(panel, 0.8f);
+                if (!active) { top = 0xFF2A2A2E; bot = 0xFF1A1A1D; }
+                int rr = Math.min(r, h / 2);
+                Gfx.roundRect(g, x, y, w, h, rr, 0xFF000000 | Gfx.scale(panel, 0.8f));
+                g.fillGradient(x + rr / 2, y + 1, x + w - rr / 2, y + h - 1, top, bot);
+                Gfx.roundOutline(g, x, y, w, h, rr, active ? Gfx.lerpColor(idleBorder, borderTarget, e) : 0x55FFFFFF);
+            }
+            case 11 -> { // pixel: notched corners
+                int c = tint != 0 ? 0xFF000000 | Gfx.scale(tint, 0.75f + 0.25f * e) : 0xFF000000 | Gfx.brighten(panel, Math.round(16 + 20 * e));
+                if (!active) c = 0xFF26262A;
+                int bc = active ? Gfx.lerpColor(idleBorder | 0xFF000000, borderTarget, e) : 0xFF3A3A3E;
+                g.fill(x + 2, y, x + w - 2, y + h, bc);
+                g.fill(x, y + 2, x + w, y + h - 2, bc);
+                g.fill(x + 3, y + 1, x + w - 3, y + h - 1, c);
+                g.fill(x + 1, y + 3, x + w - 1, y + h - 3, c);
+            }
+            case 12 -> { // underline: transparent, line grows on hover
+                int col = 0xFF000000 | (danger != 0 ? danger : acc);
+                Gfx.roundRect(g, x, y, w, h, Math.min(r, 6), a(Math.round(0x14 + 0x30 * e), tint != 0 ? tint : 0xFFFFFF));
+                int lw = Math.round(w * (0.25f + 0.75f * e));
+                if (active) g.fill(x + (w - lw) / 2, y + h - 2, x + (w + lw) / 2, y + h - 1, col);
             }
             default -> { // 0 glass, 7 liquid glass, 8 capsule
                 int rr = style == 8 ? h / 2 : r;

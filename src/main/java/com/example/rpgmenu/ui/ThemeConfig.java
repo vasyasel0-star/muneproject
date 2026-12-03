@@ -15,6 +15,9 @@ public final class ThemeConfig {
     // numbers
     public static int fillAlpha, borderAlpha, dim, parallax, fireflyCount, slide, playerScale, radius, logoScale, buttonScale;
     public static int bgMode, particleMode, slideshowSec, buttonStyle, procStyle;
+    // animations and chat
+    public static int animStyle, hoverAnim, chatBg, chatWidth, chatLines;
+    public static boolean chatTime, chatMention, chatFrame, chatHideJoin, chatCustom;
     // flags
     public static boolean fireflies, vignette, showPlayer, hoverSound, showClock, showTips, titleShimmer, showBadge;
     public static boolean createWorldFirst, themeVanillaButtons;
@@ -27,6 +30,9 @@ public final class ThemeConfig {
             "Анимированный фон темы"};
     /** Procedural backgrounds, see ProcBg. 0 = none (plain gradient). */
     public static final String[] PROC_STYLES = {"Градиент", "Синтвейв", "Неоновый город", "Северное сияние", "Чертёж", "Мягкие пятна"};
+    public static final String[] ANIM_STYLES = {"Нет", "Слайд слева", "Каскад", "Раскрытие", "Масштаб", "Пружина"};
+    public static final String[] HOVER_ANIMS = {"Сдвиг", "Увеличение", "Свечение", "Без анимации"};
+    public static final String[] CHAT_BGS = {"Панель", "Тонкая панель", "Без фона"};
     public static final String[] PARTICLE_MODES = {"Светлячки", "Снег", "Искры", "Звёзды", "Матричный дождь", "Лепестки"};
 
     static {
@@ -47,6 +53,9 @@ public final class ThemeConfig {
         liquid = false;
         createWorldFirst = true; themeVanillaButtons = true;
         title = "MINECRAFT"; subtitle = "";
+        animStyle = 2; hoverAnim = 0; chatBg = 1;
+        chatCustom = true; chatWidth = 42; chatLines = 10;
+        chatTime = true; chatMention = true; chatFrame = true; chatHideJoin = false;
     }
 
     /** Global button size factor 0.6..1.2 (setting "Размер кнопок"). */
@@ -121,6 +130,17 @@ public final class ThemeConfig {
         slideshowSec = clamp(ci(p, s, "slideshowSec", slideshowSec), 3, 120);
         buttonStyle = clamp(ci(p, s, "buttonStyle", buttonStyle), 0, ButtonStyles.NAMES.length - 1);
         procStyle = clamp(ci(p, s, "procStyle", procStyle), 0, PROC_STYLES.length - 1);
+
+        animStyle = clamp(ci(p, s, "animStyle", animStyle), 0, ANIM_STYLES.length - 1);
+        hoverAnim = clamp(ci(p, s, "hoverAnim", hoverAnim), 0, HOVER_ANIMS.length - 1);
+        chatBg = clamp(ci(p, s, "chatBg", chatBg), 0, CHAT_BGS.length - 1);
+        chatWidth = clamp(ci(p, s, "chatWidth", chatWidth), 25, 80);
+        chatLines = clamp(ci(p, s, "chatLines", chatLines), 4, 25);
+        chatCustom = cb(p, s, "chatCustom", chatCustom);
+        chatTime = cb(p, s, "chatTime", chatTime);
+        chatMention = cb(p, s, "chatMention", chatMention);
+        chatFrame = cb(p, s, "chatFrame", chatFrame);
+        chatHideJoin = cb(p, s, "chatHideJoin", chatHideJoin);
 
         fireflies = cb(p, s, "particles", fireflies);
         vignette = cb(p, s, "vignette", vignette);

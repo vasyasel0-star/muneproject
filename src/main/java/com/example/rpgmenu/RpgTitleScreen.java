@@ -144,12 +144,29 @@ public class RpgTitleScreen extends Screen {
 
     /** Library buttons: id, label. Hidden by default. */
     public static final String[][] OPTIONAL = {
-            {"create", "Создать мир"}, {"screens", "Папка скриншотов"}, {"modsdir", "Папка модов"}, {"cfgdir", "Папка config"}
+            {"create", "Создать мир"}, {"screens", "Папка скриншотов"}, {"modsdir", "Папка модов"}, {"cfgdir", "Папка config"},
+            {"packs", "Папка ресурспаков"}, {"saves", "Папка сохранений"}, {"logs", "Папка логов"}, {"video", "Графика"}
     };
+
+    /** Small live widgets (hidden by default, added in the layout editor): id, label. */
+    public static final String[][] WIDGETS = {{"fps", "FPS"}, {"ram", "Память"}};
 
     public static boolean isOptional(String id) {
         for (String[] o : OPTIONAL) if (o[0].equals(id)) return true;
+        for (String[] o : WIDGETS) if (o[0].equals(id)) return true;
         return false;
+    }
+
+    private float fpsVal = 60f;
+
+    public static String fpsText(float v) {
+        return "FPS: " + Math.round(v);
+    }
+
+    public static String ramText() {
+        Runtime rt = Runtime.getRuntime();
+        long used = (rt.totalMemory() - rt.freeMemory()) >> 20, max = rt.maxMemory() >> 20;
+        return "RAM: " + used + " / " + max + " МБ";
     }
 
     /** Standard layout of buttons для экрана width x height. */
@@ -191,6 +208,9 @@ public class RpgTitleScreen extends Screen {
         l.add(new Slot("badge", "Версия", 7, width - 16 - bww, 12, bww, 18, null));
         int cww = Math.max(30, f2.width(clockText()));
         l.add(new Slot("clock", "Часы", 8, width - 16 - cww, 36, cww, 9, null));
+        l.add(new Slot("fps", "FPS", 9, width - 16 - f2.width("FPS: 999"), 56, f2.width("FPS: 999"), 9, null));
+        int rw = f2.width("RAM: 9999 / 9999 МБ");
+        l.add(new Slot("ram", "Память", 10, width - 16 - rw, 72, rw, 12, null));
         // library: hidden until added in the layout editor
         y += stepBtn;
         for (String[] o : OPTIONAL) {
@@ -224,6 +244,10 @@ public class RpgTitleScreen extends Screen {
             case "screens" -> () -> Util.getPlatform().openFile(new java.io.File(mc.gameDirectory, "screenshots"));
             case "modsdir" -> () -> Util.getPlatform().openFile(new java.io.File(mc.gameDirectory, "mods"));
             case "cfgdir" -> () -> Util.getPlatform().openFile(ThemeConfig.configDir().toFile());
+            case "packs" -> () -> Util.getPlatform().openFile(new java.io.File(mc.gameDirectory, "resourcepacks"));
+            case "saves" -> () -> Util.getPlatform().openFile(new java.io.File(mc.gameDirectory, "saves"));
+            case "logs" -> () -> Util.getPlatform().openFile(new java.io.File(mc.gameDirectory, "logs"));
+            case "video" -> () -> mc.setScreen(new net.minecraft.client.gui.screens.options.VideoSettingsScreen(this, mc, mc.options));
             case "lang" -> () -> mc.setScreen(new LanguageSelectScreen(this, mc.options, mc.getLanguageManager()));
             default -> () -> mc.setScreen(new ThemeSettingsScreen(this));
         };
@@ -232,13 +256,15 @@ public class RpgTitleScreen extends Screen {
     @Override
     protected void init() {
         deco.clear();
+        int order = 0;
         for (Slot s : slots(width, height)) {
             if (s.kind() >= 6) {
-                if (ButtonLayout.visible(s.id(), true)) deco.put(s.id(), new int[] {s.x(), s.y(), s.w(), s.h()});
+                if (ButtonLayout.visible(s.id(), !isOptional(s.id()))) deco.put(s.id(), new int[] {s.x(), s.y(), s.w(), s.h()});
                 continue;
             }
             if (!ButtonLayout.visible(s.id(), !isOptional(s.id()))) continue;
-            GlassButton b = new GlassButton(s.x(), s.y(), s.w(), s.h(), Component.literal(s.label()), action(s.id()), true);
+            GlassButton b = new GlassButton(s.x(), s.y(), s.w(), s.h(), Component.literal(s.label()), action(s.id()), true)
+                    .style(ButtonLayout.style(s.id())).enter(order++);
             switch (s.kind()) {
                 case 0 -> b.scaled();
                 case 1 -> b.accent().scaled();
@@ -268,6 +294,7 @@ public class RpgTitleScreen extends Screen {
         long now = Util.getMillis();
         float dt = Math.min((now - lastMs) / 1000f, 0.1f);
         lastMs = now;
+        fpsVal += (1f / Math.max(dt, 0.001f) - fpsVal) * 0.05f;
 
         Backdrop.render(g, width, height, mx, my, true);
         if (ThemeConfig.showPlayer) renderPlayer(g, mx, my, Math.min(1f, dt * 6f));
@@ -319,6 +346,16 @@ public class RpgTitleScreen extends Screen {
         int[] cr = deco.get("clock");
         if (cr != null && ThemeConfig.showClock) {
             g.drawString(font, clockText(), cr[0], cr[1], ThemeConfig.accentArgb(), true);
+        }
+        int[] fr = deco.get("fps");
+        if (fr != null) g.drawString(font, fpsText(fpsVal), fr[0], fr[1], 0xFFFFFFFF, true);
+        int[] mr = deco.get("ram");
+        if (mr != null) {
+            Runtime rt = Runtime.getRuntime();
+            float frac = Math.max(0f, Math.min(1f, (rt.totalMemory() - rt.freeMemory()) / (float) rt.maxMemory()));
+            g.drawString(font, ramText(), mr[0], mr[1], 0xFFFFFFFF, true);
+            g.fill(mr[0], mr[1] + 10, mr[0] + mr[2], mr[1] + 11, 0x44FFFFFF);
+            g.fill(mr[0], mr[1] + 10, mr[0] + Math.round(mr[2] * frac), mr[1] + 11, ThemeConfig.accentArgb());
         }
     }
 

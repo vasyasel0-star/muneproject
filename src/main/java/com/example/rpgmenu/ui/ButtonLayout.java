@@ -18,6 +18,21 @@ public final class ButtonLayout {
 
     private static final Map<String, Rect> MAP = new HashMap<>();
     private static final Map<String, Boolean> VIS = new HashMap<>();
+    private static final Map<String, Integer> STYLE = new HashMap<>();
+
+    /** Own look of one button (index in ButtonStyles.NAMES); -1 = follow the global style. */
+    public static int style(String id) {
+        return STYLE.getOrDefault(id, -1);
+    }
+
+    public static void setStyle(String id, int st) {
+        if (st < 0) STYLE.remove(id);
+        else STYLE.put(id, st);
+    }
+
+    public static Map<String, Integer> styles() {
+        return STYLE;
+    }
 
     /** Is the button shown? Optional (library) buttons are hidden until the user adds them. */
     public static boolean visible(String id, boolean defaultVisible) {
@@ -54,6 +69,7 @@ public final class ButtonLayout {
     public static void clear() {
         MAP.clear();
         VIS.clear();
+        STYLE.clear();
     }
 
     public static Rect fromPixels(int x, int y, int w, int h, int sw, int sh) {
@@ -143,6 +159,7 @@ public final class ButtonLayout {
     public static void load() {
         MAP.clear();
         VIS.clear();
+        STYLE.clear();
         try {
             Path f = file();
             if (!Files.isRegularFile(f)) return;
@@ -153,6 +170,13 @@ public final class ButtonLayout {
             for (String k : p.stringPropertyNames()) {
                 if (k.startsWith("vis.")) {
                     VIS.put(k.substring(4), Boolean.parseBoolean(p.getProperty(k)));
+                    continue;
+                }
+                if (k.startsWith("style.")) {
+                    try {
+                        STYLE.put(k.substring(6), Integer.parseInt(p.getProperty(k).trim()));
+                    } catch (Exception ignored) {
+                    }
                     continue;
                 }
                 if (!k.endsWith(".fx")) continue;
@@ -182,6 +206,7 @@ public final class ButtonLayout {
                 p.setProperty(e.getKey() + ".h", String.valueOf(r.h()));
             }
             for (Map.Entry<String, Boolean> e : VIS.entrySet()) p.setProperty("vis." + e.getKey(), String.valueOf(e.getValue()));
+            for (Map.Entry<String, Integer> e : STYLE.entrySet()) p.setProperty("style." + e.getKey(), String.valueOf(e.getValue()));
             Files.createDirectories(ThemeConfig.configDir());
             try (Writer w = Files.newBufferedWriter(file())) {
                 p.store(w, "RPG Menu button layout");
