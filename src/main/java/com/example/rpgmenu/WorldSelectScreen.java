@@ -101,7 +101,7 @@ public class WorldSelectScreen extends Screen {
         }
     }
 
-    private static long readPlaySeconds(Path worldDir) {
+    static long readPlaySeconds(Path worldDir) {
         Path stats = worldDir.resolve("stats");
         if (!Files.isDirectory(stats)) return 0;
         long ticks = 0;
@@ -148,7 +148,7 @@ public class WorldSelectScreen extends Screen {
         }
     }
 
-    private static String formatPlaytime(long sec) {
+    static String formatPlaytime(long sec) {
         if (sec < 0) return "считаем…";
         if (sec < 60) return "меньше минуты";
         long h = sec / 3600, m = (sec % 3600) / 60;

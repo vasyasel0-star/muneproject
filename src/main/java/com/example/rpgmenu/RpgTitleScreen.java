@@ -34,6 +34,7 @@ import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.LevelSummary;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.gui.ModListScreen;
+import org.lwjgl.glfw.GLFW;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -43,9 +44,12 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 public class RpgTitleScreen extends Screen {
     private static final String[] TIPS = {
@@ -61,7 +65,11 @@ public class RpgTitleScreen extends Screen {
             "Совет: ПКМ по параметру-выбору листает значения назад.",
             "Совет: F2 делает скриншот — он станет новым фоном меню.",
             "Совет: Shift и Ctrl ускоряют кнопки +/- в числовых правилах.",
-            "Совет: кнопка «Продолжить» запускает последний мир в один клик."
+            "Совет: кнопка «Продолжить» запускает последний мир в один клик.",
+            "Совет: Ctrl+K открывает поиск по мирам, серверам, темам и настройкам. Попробуй ввести 2+2*5.",
+            "Совет: цифры 1-9 запускают кнопки меню, стрелки и Enter тоже работают.",
+            "Совет: режим меню (Док, Карточки, Кольцо, Рейка) меняется в настройках темы → «Меню».",
+            "Совет: оставь мышь на 45 секунд — интерфейс уедет и останутся часы."
     };
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm  ·  EEE, d MMM", new Locale("ru"));
 
@@ -77,6 +85,16 @@ public class RpgTitleScreen extends Screen {
 
     private volatile String lastWorldId;
     private volatile String lastWorldInfo;
+    private volatile String lastWorldName = "";
+    private volatile long lastPlayedMs;
+    private volatile long lastPlaySec = -1;
+    private volatile List<LevelSummary> worlds = List.of();
+    private final Map<String, ResourceLocation> worldIcons = new HashMap<>();
+    private MenuModes modes;
+    private final List<double[]> ripples = new ArrayList<>();
+    private long lastInput = Util.getMillis();
+    private int lastMx = -1, lastMy = -1;
+    private float idleFade;
 
     private float bodyYaw;
     private long lastMs = Util.getMillis();
@@ -92,18 +110,108 @@ public class RpgTitleScreen extends Screen {
         try {
             LevelStorageSource src = mc.getLevelSource();
             src.loadLevelSummaries(src.findLevelCandidates()).thenAccept(list -> {
-                list.stream().filter(s -> !s.isDisabled())
-                        .max(Comparator.comparingLong(LevelSummary::getLastPlayed))
-                        .ifPresent(s -> {
-                            lastWorldId = s.getLevelId();
-                            lastWorldInfo = s.getLevelName() + "  ·  "
-                                    + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                                    .format(new Date(s.getLastPlayed()));
-                            mc.execute(this::applyContinueState);
-                        });
+                List<LevelSummary> sorted = list.stream().filter(x -> !x.isDisabled())
+                        .sorted(Comparator.comparingLong(LevelSummary::getLastPlayed).reversed()).toList();
+                worlds = sorted;
+                if (!sorted.isEmpty()) {
+                    LevelSummary first = sorted.get(0);
+                    lastWorldId = first.getLevelId();
+                    lastWorldName = first.getLevelName();
+                    lastPlayedMs = first.getLastPlayed();
+                    lastWorldInfo = first.getLevelName() + "  ·  "
+                            + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                            .format(new Date(first.getLastPlayed()));
+                    java.nio.file.Path dir = src.getBaseDir().resolve(first.getLevelId());
+                    CompletableFuture.runAsync(() -> lastPlaySec = WorldSelectScreen.readPlaySeconds(dir));
+                }
+                mc.execute(() -> {
+                    loadIcons();
+                    applyContinueState();
+                });
             });
         } catch (Exception ignored) {
         }
+    }
+
+    /** Icons of the 4 most recent worlds (used by the cards menu). Safe to call repeatedly. */
+    private void loadIcons() {
+        int n = Math.min(4, worlds.size());
+        for (int i = 0; i < n; i++) {
+            LevelSummary s = worlds.get(i);
+            if (worldIcons.containsKey(s.getLevelId())) continue;
+            Path p = s.getIcon();
+            if (p == null || !Files.isRegularFile(p)) continue;
+            try (InputStream in = Files.newInputStream(p)) {
+                NativeImage img = NativeImage.read(in);
+                if (img.getWidth() != 64 || img.getHeight() != 64) {
+                    img.close();
+                    continue;
+                }
+                ResourceLocation id = ResourceLocation.fromNamespaceAndPath(RpgMenuMod.MOD_ID,
+                        "title_icon/" + Integer.toHexString(s.getLevelId().hashCode()) + "_" + i);
+                mc.getTextureManager().register(id, new DynamicTexture(img));
+                worldIcons.put(s.getLevelId(), id);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    // ---- data for MenuModes
+
+    boolean hasWorld() {
+        return lastWorldId != null;
+    }
+
+    String lastWorldName() {
+        return lastWorldName;
+    }
+
+    long lastPlayed() {
+        return lastPlayedMs;
+    }
+
+    long lastPlaySec() {
+        return lastPlaySec;
+    }
+
+    List<LevelSummary> worlds() {
+        return worlds;
+    }
+
+    ResourceLocation worldIcon(String id) {
+        return worldIcons.get(id);
+    }
+
+    ResourceLocation lastIcon() {
+        return lastWorldId == null ? null : worldIcons.get(lastWorldId);
+    }
+
+    void launchWorld(String id) {
+        mc.createWorldOpenFlows().openWorld(id, () -> mc.setScreen(new RpgTitleScreen()));
+    }
+
+    private void randomWorld() {
+        List<LevelSummary> w = worlds;
+        if (w.isEmpty()) return;
+        launchWorld(w.get(new java.util.Random().nextInt(w.size())).getLevelId());
+    }
+
+    public static String ago(long t) {
+        long s = Math.max(0, (System.currentTimeMillis() - t) / 1000);
+        if (s < 60) return "только что";
+        long m = s / 60;
+        if (m < 60) return m + " мин назад";
+        long hh = m / 60;
+        if (hh < 24) return hh + " ч назад";
+        long d = hh / 24;
+        if (d < 31) return d + " дн назад";
+        return DateFormat.getDateInstance(DateFormat.MEDIUM).format(new Date(t));
+    }
+
+    public static String greetingText() {
+        int hr = LocalDateTime.now().getHour();
+        String g = hr < 5 ? "Доброй ночи" : hr < 12 ? "Доброе утро" : hr < 18 ? "Добрый день" : "Добрый вечер";
+        return g + ", " + Minecraft.getInstance().getUser().getName();
     }
 
     private void applyContinueState() {
@@ -142,8 +250,13 @@ public class RpgTitleScreen extends Screen {
 
     private final java.util.Map<String, int[]> deco = new java.util.HashMap<>();
 
+    /** The five standard buttons: id, label. */
+    public static final String[][] MAIN = {{"continue", "Продолжить"}, {"single", "Одиночная игра"}, {"multi", "Сетевая игра"},
+            {"mods", "Моды"}, {"options", "Настройки"}};
+
     /** Library buttons: id, label. Hidden by default. */
     public static final String[][] OPTIONAL = {
+            {"random", "Случайный мир"}, {"stats", "Статистика и достижения"}, {"palette", "Поиск (Ctrl+K)"},
             {"create", "Создать мир"}, {"screens", "Папка скриншотов"}, {"modsdir", "Папка модов"}, {"cfgdir", "Папка config"},
             {"packs", "Папка ресурспаков"}, {"saves", "Папка сохранений"}, {"logs", "Папка логов"}, {"video", "Графика"}
     };
@@ -230,9 +343,12 @@ public class RpgTitleScreen extends Screen {
         return out;
     }
 
-    private Runnable action(String id) {
+    Runnable action(String id) {
         return switch (id) {
             case "continue" -> this::continueGame;
+            case "random" -> this::randomWorld;
+            case "stats" -> () -> mc.setScreen(new com.chronicle.ChronicleScreen(this, com.chronicle.ChronicleScreen.ALL, 0));
+            case "palette" -> () -> mc.setScreen(new PaletteScreen(this));
             case "single" -> () -> mc.setScreen(new WorldSelectScreen(this));
             case "multi" -> () -> mc.setScreen(new JoinMultiplayerScreen(this));
             case "mods" -> () -> mc.setScreen(new ModListScreen(this));
@@ -256,6 +372,10 @@ public class RpgTitleScreen extends Screen {
     @Override
     protected void init() {
         deco.clear();
+        continueBtn = null;
+        modes = null;
+        loadIcons();
+        List<MenuModes.Entry> entries = new ArrayList<>();
         int order = 0;
         for (Slot s : slots(width, height)) {
             if (s.kind() >= 6) {
@@ -263,6 +383,10 @@ public class RpgTitleScreen extends Screen {
                 continue;
             }
             if (!ButtonLayout.visible(s.id(), !isOptional(s.id()))) continue;
+            if (ThemeConfig.menuStyle != 0 && s.kind() <= 1) { // list buttons are replaced by the chosen menu layout
+                entries.add(new MenuModes.Entry(s.id(), s.label()));
+                continue;
+            }
             GlassButton b = new GlassButton(s.x(), s.y(), s.w(), s.h(), Component.literal(s.label()), action(s.id()), true)
                     .style(ButtonLayout.style(s.id())).enter(order++);
             switch (s.kind()) {
@@ -276,7 +400,26 @@ public class RpgTitleScreen extends Screen {
             if (s.id().equals("continue")) continueBtn = b;
             addRenderableWidget(b);
         }
+        if (ThemeConfig.menuStyle != 0) {
+            modes = new MenuModes(this, entries);
+            modes.layout(width, height);
+        }
         applyContinueState();
+    }
+
+    /** Entries of the main list (the five standard buttons and the library ones the user turned on), in order. */
+    private List<Slot> menuSlots() {
+        List<Slot> out = new ArrayList<>();
+        for (Slot s : slots(width, height)) {
+            if (s.kind() <= 1 && ButtonLayout.visible(s.id(), !isOptional(s.id()))) out.add(s);
+        }
+        return out;
+    }
+
+    @Override
+    public void removed() {
+        for (ResourceLocation id : worldIcons.values()) mc.getTextureManager().release(id);
+        worldIcons.clear();
     }
 
     private void continueGame() {
@@ -296,12 +439,127 @@ public class RpgTitleScreen extends Screen {
         lastMs = now;
         fpsVal += (1f / Math.max(dt, 0.001f) - fpsVal) * 0.05f;
 
+        if (mx != lastMx || my != lastMy) {
+            lastMx = mx;
+            lastMy = my;
+            lastInput = now;
+        }
+        boolean idleOn = ThemeConfig.idleSec > 0 && now - lastInput > ThemeConfig.idleSec * 1000L;
+        idleFade += ((idleOn ? 1f : 0f) - idleFade) * Math.min(1f, dt * 2.5f);
+        float ie = Gfx.outCubic(Math.max(0f, Math.min(1f, idleFade)));
+
         Backdrop.render(g, width, height, mx, my, true);
         if (ThemeConfig.showPlayer) renderPlayer(g, mx, my, Math.min(1f, dt * 6f));
+        g.pose().pushPose();
+        if (ie > 0.002f) g.pose().translate(0, ie * (height + 60), 0); // the whole interface slides away when idle
         drawLogo(g);
         drawBadge(g);
         if (ThemeConfig.showTips) drawTip(g);
+        drawSearchPill(g, mx, my);
+        if (modes != null) modes.render(g, mx, my, dt);
         super.render(g, mx, my, pt);
+        g.pose().popPose();
+        drawRipples(g, now);
+        if (ie > 0.05f) drawIdle(g, ie);
+    }
+
+    // ---------- search pill, ripples, idle screen
+
+    private int[] pillRect() {
+        int pw = Math.min(190, Math.max(120, width / 3)), ph = 18;
+        return new int[] {(width - pw) / 2, 10, pw, ph};
+    }
+
+    private void drawSearchPill(GuiGraphics g, int mx, int my) {
+        int[] r = pillRect();
+        boolean hov = mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3];
+        Gfx.roundRect(g, r[0], r[1], r[2], r[3], r[3] / 2, hov ? 0xAA202030 : 0x66000000);
+        Gfx.roundOutline(g, r[0], r[1], r[2], r[3], r[3] / 2, hov ? ThemeConfig.accentArgb() : 0x44FFFFFF);
+        String t = "Поиск  ·  Ctrl+K";
+        g.drawString(mc.font, t, r[0] + (r[2] - mc.font.width(t)) / 2, r[1] + 5, hov ? 0xFFFFFFFF : 0xFFBBBBBB, false);
+    }
+
+    private void drawRipples(GuiGraphics g, long now) {
+        ripples.removeIf(r -> now - (long) r[2] > 600L);
+        for (double[] r : ripples) {
+            float t = (now - (long) r[2]) / 600f;
+            int rad = Math.max(2, Math.min(40, Math.round(4 + 36 * Gfx.outCubic(t))));
+            int a = Math.round(0xB0 * (1f - t));
+            if (a < 4) continue;
+            int x = (int) Math.round(r[0]), y = (int) Math.round(r[1]);
+            Gfx.roundOutline(g, x - rad, y - rad, rad * 2, rad * 2, rad, (a << 24) | (ThemeConfig.accent & 0xFFFFFF));
+        }
+    }
+
+    private void drawIdle(GuiGraphics g, float ie) {
+        Font font = mc.font;
+        int a = Math.round(255 * ie);
+        if (a < 8) return;
+        int cx = width / 2, cy = (int) (height * 0.38f);
+        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+        PoseStack ps = g.pose();
+        ps.pushPose();
+        ps.translate(cx, cy, 200);
+        ps.scale(5f, 5f, 1f);
+        g.drawString(font, time, -font.width(time) / 2, 0, (a << 24) | 0xFFFFFF, true);
+        ps.popPose();
+        String date = clockText();
+        g.drawString(font, date, cx - font.width(date) / 2, cy + 52, (a << 24) | (ThemeConfig.accent & 0xFFFFFF), true);
+        String gr = greetingText();
+        g.drawString(font, gr, cx - font.width(gr) / 2, cy + 68, (a << 24) | 0xCCCCCC, true);
+        String hint = "Пошевели мышью или нажми любую клавишу";
+        g.drawString(font, hint, cx - font.width(hint) / 2, height - 24, ((a / 2) << 24) | 0xAAAAAA, false);
+    }
+
+    // ---------- input
+
+    private void touch() {
+        lastInput = Util.getMillis();
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int btn) {
+        boolean wasIdle = idleFade > 0.3f;
+        touch();
+        if (wasIdle) return true; // the first click only wakes the menu up
+        if (ThemeConfig.ripples) ripples.add(new double[] {mx, my, (double) Util.getMillis()});
+        int[] r = pillRect();
+        if (btn == 0 && mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
+            mc.setScreen(new PaletteScreen(this));
+            return true;
+        }
+        if (modes != null && modes.click(mx, my, btn)) return true;
+        return super.mouseClicked(mx, my, btn);
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        boolean wasIdle = idleFade > 0.3f;
+        touch();
+        if (wasIdle) return true;
+        if ((mods & GLFW.GLFW_MOD_CONTROL) == 0) {
+            if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9) {
+                List<Slot> ms = menuSlots();
+                int i = key - GLFW.GLFW_KEY_1;
+                if (i < ms.size()) {
+                    action(ms.get(i).id()).run();
+                    return true;
+                }
+            }
+            if (modes != null && modes.key(key)) return true;
+            if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) && getFocused() == null) {
+                if (modes != null && modes.activateSelected()) return true;
+                continueGame();
+                return true;
+            }
+        }
+        return super.keyPressed(key, scan, mods);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        touch();
+        return super.mouseScrolled(mx, my, sx, sy);
     }
 
     private void drawLogo(GuiGraphics g) {
@@ -330,6 +588,8 @@ public class RpgTitleScreen extends Screen {
         ps.popPose();
         if (!ThemeConfig.subtitle.isBlank()) {
             g.drawString(font, ThemeConfig.subtitle, lr[0] + 2, (int) (lr[1] + 9 * sc + 6), 0xFFCCCCCC, false);
+        } else if (ThemeConfig.greeting) {
+            g.drawString(font, greetingText(), lr[0] + 2, (int) (lr[1] + 9 * sc + 6), 0xFFCCCCCC, false);
         }
     }
 

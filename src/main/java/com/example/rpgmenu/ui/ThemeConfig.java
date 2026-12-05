@@ -22,6 +22,9 @@ public final class ThemeConfig {
     public static boolean fireflies, vignette, showPlayer, hoverSound, showClock, showTips, titleShimmer, showBadge;
     public static boolean createWorldFirst, themeVanillaButtons;
     public static boolean backdropEverywhere, playerFollowMouse, playerIdle, useCustomSkin, skinSlim, liquid;
+    // main menu layout and extras
+    public static int menuStyle, idleSec;
+    public static boolean ripples, greeting, menuHotkeys;
     // text
     public static String title, subtitle;
 
@@ -30,6 +33,7 @@ public final class ThemeConfig {
             "Анимированный фон темы"};
     /** Procedural backgrounds, see ProcBg. 0 = none (plain gradient). */
     public static final String[] PROC_STYLES = {"Градиент", "Синтвейв", "Неоновый город", "Северное сияние", "Чертёж", "Мягкие пятна"};
+    public static final String[] MENU_STYLES = {"Список (классика)", "Док (как в macOS)", "Карточки + недавние миры", "Кольцо вокруг персонажа", "Боковая рейка"};
     public static final String[] ANIM_STYLES = {"Нет", "Слайд слева", "Каскад", "Раскрытие", "Масштаб", "Пружина"};
     public static final String[] HOVER_ANIMS = {"Сдвиг", "Увеличение", "Свечение", "Без анимации"};
     public static final String[] CHAT_BGS = {"Панель", "Тонкая панель", "Без фона"};
@@ -53,6 +57,7 @@ public final class ThemeConfig {
         liquid = false;
         createWorldFirst = true; themeVanillaButtons = true;
         title = "MINECRAFT"; subtitle = "";
+        menuStyle = 2; idleSec = 45; ripples = true; greeting = true; menuHotkeys = true;
         animStyle = 2; hoverAnim = 0; chatBg = 1;
         chatCustom = true; chatWidth = 42; chatLines = 10;
         chatTime = true; chatMention = true; chatFrame = true; chatHideJoin = false;
@@ -158,6 +163,11 @@ public final class ThemeConfig {
         liquid = cb(p, s, "liquid", liquid);
         createWorldFirst = cb(p, s, "createWorldFirst", createWorldFirst);
         themeVanillaButtons = cb(p, s, "themeVanillaButtons", themeVanillaButtons);
+        menuStyle = clamp(ci(p, s, "menuStyle", menuStyle), 0, MENU_STYLES.length - 1);
+        idleSec = clamp(ci(p, s, "idleSec", idleSec), 0, 300);
+        ripples = cb(p, s, "ripples", ripples);
+        greeting = cb(p, s, "greeting", greeting);
+        menuHotkeys = cb(p, s, "menuHotkeys", menuHotkeys);
         if (s) p.setProperty("cfgVersion", "2");
 
         title = cs(p, s, "title", title);

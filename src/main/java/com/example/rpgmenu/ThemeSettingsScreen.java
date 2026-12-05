@@ -89,6 +89,15 @@ public class ThemeSettingsScreen extends Screen {
                 .slide(0).centered().accent());
     }
 
+    private void addMenuToggle(String[] b) {
+        final String id = b[0];
+        final boolean def = !RpgTitleScreen.isOptional(id);
+        list.add(OptionList.toggle(b[1], () -> com.example.rpgmenu.ui.ButtonLayout.visible(id, def), v -> {
+            com.example.rpgmenu.ui.ButtonLayout.setVisible(id, v, def);
+            com.example.rpgmenu.ui.ButtonLayout.save();
+        }));
+    }
+
     private void buildPage() {
         switch (page) {
             case 0 -> {
@@ -117,6 +126,22 @@ public class ThemeSettingsScreen extends Screen {
                 list.add(OptionList.slider("Прозрачность обводки", 0, 255, () -> ThemeConfig.borderAlpha, v -> ThemeConfig.borderAlpha = v, ""));
             }
             case 1 -> {
+                list.add(OptionList.header("Вид главного меню"));
+                list.add(OptionList.choice("Режим меню", () -> ThemeConfig.MENU_STYLES[ThemeConfig.menuStyle],
+                        d -> ThemeConfig.menuStyle = Math.floorMod(ThemeConfig.menuStyle + d, ThemeConfig.MENU_STYLES.length))
+                        .hint("Список, Док, Карточки, Кольцо, Рейка. Откройте главное меню, чтобы увидеть. Конструктор меню работает в режиме «Список»"));
+                list.add(OptionList.header("Какие кнопки показывать (во всех режимах)"));
+                for (String[] b : RpgTitleScreen.MAIN) addMenuToggle(b);
+                for (String[] b : RpgTitleScreen.OPTIONAL) addMenuToggle(b);
+                list.add(OptionList.header("Удобство"));
+                list.add(OptionList.slider("Заставка при бездействии", 0, 300, () -> ThemeConfig.idleSec, v -> ThemeConfig.idleSec = v, " c")
+                        .hint("0 = выключено. Через N секунд интерфейс уезжает вниз, остаются крупные часы и персонаж"));
+                list.add(OptionList.toggle("Рябь от кликов", () -> ThemeConfig.ripples, v -> ThemeConfig.ripples = v));
+                list.add(OptionList.toggle("Приветствие под логотипом", () -> ThemeConfig.greeting, v -> ThemeConfig.greeting = v)
+                        .hint("Показывается, если подзаголовок пустой"));
+                list.add(OptionList.toggle("Цифры-подсказки на кнопках (1-9)", () -> ThemeConfig.menuHotkeys, v -> ThemeConfig.menuHotkeys = v));
+                list.add(OptionList.button("Открыть палитру поиска (Ctrl+K)", () -> mc.setScreen(new PaletteScreen(this)))
+                        .hint("Миры, сервера, темы, настройки, калькулятор: всё в одной строке. Работает на любом экране меню"));
                 list.add(OptionList.header("Расположение"));
                 list.add(OptionList.button("Конструктор меню: макеты, кнопки, игрок…", () -> mc.setScreen(new LayoutEditorScreen(this)))
                         .hint("8 готовых макетов, выравнивание, откат, три слота, «Удиви меня»"));

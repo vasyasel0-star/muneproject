@@ -17,6 +17,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
+import org.lwjgl.glfw.GLFW;
 
 @Mod(value = RpgMenuMod.MOD_ID, dist = Dist.CLIENT)
 public class RpgMenuMod {
@@ -30,6 +31,18 @@ public class RpgMenuMod {
         // Mods -> RPG Menu -> Config opens our settings screen
         container.registerExtensionPoint(IConfigScreenFactory.class,
                 (modContainer, parent) -> new ThemeSettingsScreen(parent));
+    }
+
+    /** Ctrl+K opens the command palette on any menu screen (and on the pause screen in a world). */
+    @SubscribeEvent
+    public void onKey(ScreenEvent.KeyPressed.Pre event) {
+        if ((event.getModifiers() & GLFW.GLFW_MOD_CONTROL) == 0 || event.getKeyCode() != GLFW.GLFW_KEY_K) return;
+        Screen s = event.getScreen();
+        if (s instanceof PaletteScreen) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && !(s instanceof net.minecraft.client.gui.screens.PauseScreen)) return;
+        event.setCanceled(true);
+        mc.setScreen(new PaletteScreen(s));
     }
 
     @SubscribeEvent
@@ -51,7 +64,7 @@ public class RpgMenuMod {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) return;
         Screen s = event.getScreen();
-        if (s instanceof RpgTitleScreen || s instanceof WorldSelectScreen
+        if (s instanceof RpgTitleScreen || s instanceof WorldSelectScreen || s instanceof PaletteScreen
                 || s instanceof ThemeSettingsScreen || s instanceof WorldExtrasScreen) return;
         int mx = (int) (mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth());
         int my = (int) (mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight());
